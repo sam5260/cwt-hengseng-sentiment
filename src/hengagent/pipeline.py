@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import csv
+import math
+import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -31,7 +33,18 @@ from .validation import walk_forward
 
 DEMO_DAYS = 10
 DEMO_BARS_PER_DAY = 6
-DEFAULT_MAX_COST_USD = 0.0
+DEFAULT_MAX_COST_USD = 3.0
+
+
+def _budget_cap() -> float:
+    """Cap from APIFY_MAX_COST_USD, default $3.00 per run."""
+    raw = os.environ.get("APIFY_MAX_COST_USD", "").strip()
+    if not raw:
+        return DEFAULT_MAX_COST_USD
+    try:
+        return float(raw)
+    except ValueError as exc:
+        raise RuntimeError(f"APIFY_MAX_COST_USD must be a number, got {raw!r}") from exc
 
 
 @dataclass
@@ -58,7 +71,7 @@ def _live_bundle(
     config: Config, out_dir: Path, days: int
 ) -> tuple[list[dict], list[dict], list[dict], list[dict], list[Bar]]:
     """Live data from public endpoints only. No key, no account, no spend."""
-    estimate, plan = free.assert_within_budget(config, 1.0)
+    estimate, plan = free.assert_within_budget(config, _budget_cap())
     for entry in plan:
         LOG.info(
             "source %-8s items=%-4d est=$%.2f %s (%s)",
@@ -296,6 +309,12 @@ def _window(bars: list[Bar]) -> str:
     return f"{stamps[0]:%Y-%m-%d %H:%M} → {stamps[-1]:%Y-%m-%d %H:%M} UTC"
 
 
+def _span(stamps: list[datetime]) -> dict[str, str | None]:
+    if not stamps:
+        return {"first": None, "last": None}
+    return {"first": iso(min(stamps)), "last": iso(max(stamps))}
+
+
 def _live_meta() -> dict:
     return {
         "cost_usd": 0.0,
@@ -360,6 +379,15 @@ def run_pipeline(
         (ablation["both"].get("ridge") or {}).get("accuracy", 0.0),
     )
     metrics["ablation"] = ablation
+    for block in ablation.values():
+        ridge = block.get("ridge") or {}
+        n = int(ridge.get("n") or 0)
+        accuracy = ridge.get("accuracy")
+        if n and accuracy is not None:
+            # Normal-approximation half-width. Arms are unpaired, so this bounds
+            # each arm separately; it is not a test of the difference.
+            half = 1.96 * math.sqrt(max(accuracy * (1.0 - accuracy), 0.0) / n)
+            ridge["ci95_halfwidth"] = round(half, 4)
 
     daily_rows = build_daily_rows(config.assets, bars, rows)
     daily_metrics = evaluate_daily(daily_rows, min_train=int(validation_cfg.get("minDailyTrain", 40)))
@@ -423,6 +451,11 @@ def run_pipeline(
         "days": days,
         "bar_minutes": config.bar_minutes,
         "window": _window(bars),
+        "spans": {
+            "bars": _span([bar.ts for bar in bars]),
+            "posts": _span([post.created_at for post in posts]),
+            "news": _span([item.published_at for item in news]),
+        },
         "assets": [asset.symbol for asset in config.assets],
         "counts": {
             "posts": len(posts),

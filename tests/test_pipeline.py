@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -491,6 +492,12 @@ class TestDaily(unittest.TestCase):
         for name in ("ridge", "logistic", "majority"):
             self.assertIn(name, result["methods"])
 
+    def test_logistic_daily_mae_is_not_borrowed_from_ridge(self):
+        result = evaluate_daily(self.daily, min_train=10)
+        self.assertIsNone(result["methods"]["logistic"]["mae"])
+        self.assertIsNone(result["methods"]["logistic"]["ic"])
+        self.assertIsNotNone(result["methods"]["ridge"]["mae"])
+
 
 class TestFreeSources(unittest.TestCase):
     def test_plan_is_free_and_covers_every_lane(self):
@@ -506,6 +513,97 @@ class TestFreeSources(unittest.TestCase):
     def test_budget_guard_accepts_a_positive_cap(self):
         total, _ = free.assert_within_budget(load_config(), 1.0)
         self.assertEqual(total, 0.0)
+
+    def test_budget_guard_refuses_when_the_plan_clears_the_cap(self):
+        config = load_config()
+        with mock.patch.object(free, "cost_plan", return_value=(4.5, [])):
+            with self.assertRaises(RuntimeError):
+                free.assert_within_budget(config, 3.0)
+        with self.assertRaises(RuntimeError):
+            free.assert_within_budget(config, -1.0)
+
+    def test_pipeline_reads_the_cap_from_the_environment(self):
+        from hengagent import pipeline
+
+        with mock.patch.dict(os.environ, {"APIFY_MAX_COST_USD": "2.50"}):
+            self.assertEqual(pipeline._budget_cap(), 2.5)
+        with mock.patch.dict(os.environ, {"APIFY_MAX_COST_USD": ""}, clear=False):
+            self.assertEqual(pipeline._budget_cap(), pipeline.DEFAULT_MAX_COST_USD)
+        with mock.patch.dict(os.environ, {"APIFY_MAX_COST_USD": "cheap"}):
+            with self.assertRaises(RuntimeError):
+                pipeline._budget_cap()
+
+    def test_price_lane_isolates_a_dead_symbol(self):
+        config = load_config()
+        stamp = datetime(2026, 12, 1, 1, 0, tzinfo=UTC)
+        good = Bar(symbol="0700.HK", ts=stamp, open=1.0, high=1.0, low=1.0, close=1.0)
+
+        def fake_fetch(asset, **_kwargs):
+            if asset.symbol == "9988.HK":
+                raise RuntimeError("429 from yahoo")
+            return [good]
+
+        with mock.patch.object(prices, "fetch_bars", side_effect=fake_fetch), mock.patch.object(
+            prices.time, "sleep", lambda *_: None
+        ):
+            bars = prices.fetch_all(config)
+        self.assertEqual(len(bars), len(config.assets) - 1)
+
+    def test_news_drops_headlines_outside_the_window(self):
+        config = load_config()
+        now = datetime.now(UTC)
+        rows = [
+            {
+                "title": "stale",
+                "text": "",
+                "url": "",
+                "publishedDate": (now - timedelta(days=40)).isoformat(),
+                "source": "rss",
+            },
+            {
+                "title": "fresh",
+                "text": "",
+                "url": "",
+                "publishedDate": (now - timedelta(hours=2)).isoformat(),
+                "source": "rss",
+            },
+        ]
+        with mock.patch.object(free, "_news_for_asset", return_value=rows), mock.patch.object(
+            free.time, "sleep", lambda *_: None
+        ):
+            news = free.fetch_news(config, days=10)
+        self.assertTrue(news)
+        self.assertTrue(all(row["title"] == "fresh" for row in news), {row["title"] for row in news})
+
+    def test_lihkg_drops_threads_bumped_outside_the_window(self):
+        config = load_config()
+        now = int(datetime.now(UTC).timestamp())
+        stale = now - 60 * 86400
+        listing = {
+            "response": {
+                "items": [
+                    {"thread_id": 1, "title": "騰訊 股價 討論", "no_of_reply": 50, "last_reply_time": stale},
+                    {"thread_id": 2, "title": "騰訊 股價 突破", "no_of_reply": 40, "last_reply_time": now},
+                ]
+            }
+        }
+
+        def fake_get(path, **_kwargs):
+            if "category" in path:
+                return listing
+            tid = 1 if "/thread/1/" in path else 2
+            return {
+                "thread": {"title": f"騰訊 股價 {tid}", "create_time": stale if tid == 1 else now},
+                "first_post": {"content": "騰訊 股價 上升", "post_time": now},
+                "items": [],
+            }
+
+        with mock.patch.object(free, "_lihkg_get", side_effect=fake_get), mock.patch.object(
+            free.time, "sleep", lambda *_: None
+        ):
+            rows = free.fetch_lihkg(config, days=10)
+        self.assertEqual([str(row["thread_id"]) for row in rows], ["2"])
+        self.assertIn("thread_created_at", rows[0])
 
     def test_lihkg_keywords_are_native_script(self):
         keywords = free.lihkg_keywords(load_config())

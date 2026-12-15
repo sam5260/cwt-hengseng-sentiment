@@ -285,7 +285,10 @@ def _lihkg_thread_row(tid: Any, row: dict, detail: dict | None) -> dict:
     return {
         "thread_id": tid,
         "own_text": text,
+        # created_at is the bump time: a mega-thread bumped today is today's
+        # signal. thread_created_at keeps the original so age stays auditable.
         "created_at": stamp,
+        "thread_created_at": thread.get("create_time") or row.get("create_time"),
         "like_count": first.get("like_count", row.get("like_count", 0)),
         "dislike_count": first.get("dislike_count", row.get("dislike_count", 0)),
         "reply_count": thread.get("no_of_reply", row.get("no_of_reply", 0)),
@@ -324,6 +327,7 @@ def fetch_lihkg(
     page_size = int(cfg.get("pageSize", 30))
     gap = float(cfg.get("gapSeconds", 20))
     day = datetime.now(UTC).strftime("%Y-%m-%d")
+    cutoff = _cutoff(days)
 
     aliases = tuple(
         alias
@@ -377,6 +381,13 @@ def fetch_lihkg(
         except Exception as exc:  # noqa: BLE001 - title-only row is still usable
             LOG.info("lihkg detail skipped for %s: %s", tid, exc)
         candidate = _lihkg_thread_row(tid, row, detail if isinstance(detail, dict) else None)
+        try:
+            bumped = parse_dt(candidate.get("created_at"))
+        except (TypeError, ValueError):
+            bumped = None
+        if bumped is not None and bumped < cutoff:
+            LOG.info("lihkg skip %s: last activity %s is outside the %d-day window", tid, iso(bumped), days)
+            continue
         if not lihkg_is_financial(candidate["own_text"]):
             LOG.info("lihkg skip %s: not market talk", tid)
             continue
@@ -758,6 +769,7 @@ def fetch_news(
     day = datetime.now(UTC).strftime("%Y-%m-%d")
     cfg = config.sources.get("free", {}).get("news", {})
     max_per_asset = int(cfg.get("maxPerAsset", 15))
+    cutoff = _cutoff(days)
     rows: list[dict] = []
     for asset in config.assets:
         try:
@@ -769,11 +781,23 @@ def fetch_news(
         except Exception as exc:  # noqa: BLE001 - one feed must not kill the run
             LOG.warning("news failed for %s: %s", asset.symbol, exc)
             continue
-        for row in batch[:max_per_asset]:
+        kept = 0
+        dropped = 0
+        for row in batch:
+            try:
+                stamp = parse_dt(row.get("publishedDate") or row.get("published_at") or "")
+            except (TypeError, ValueError):
+                continue
+            if stamp < cutoff:
+                dropped += 1
+                continue
             row = dict(row)
             row["_news_source"] = "rss"
             rows.append(row)
-        LOG.info("news %-10s -> %d headlines", asset.symbol, len(batch[:max_per_asset]))
+            kept += 1
+            if kept >= max_per_asset:
+                break
+        LOG.info("news %-10s -> %d headlines (%d outside the %d-day window)", asset.symbol, kept, dropped, days)
         time.sleep(0.4)
     return rows
 
@@ -829,10 +853,19 @@ def cost_plan(config: Config) -> tuple[float, list[dict]]:
 
 
 def assert_within_budget(config: Config, cap_usd: float) -> tuple[float, list[dict]]:
+    """Price every planned event, then refuse if the total clears the cap.
+
+    The free lane totals $0.00, so the default cap of 0.00 passes and any
+    priced source added later fails closed until the cap is raised.
+    """
     total, plan = cost_plan(config)
-    if cap_usd <= 0:
-        raise RuntimeError("budget cap must be positive; the free lane costs $0.00")
-    LOG.info("budget guard: free lane costs $%.2f (cap $%.2f)", total, cap_usd)
+    if cap_usd < 0:
+        raise RuntimeError(f"budget cap must be >= 0; got {cap_usd}")
+    if total > cap_usd + 1e-9:
+        raise RuntimeError(
+            f"budget refused: planned ${total:.2f} exceeds cap ${cap_usd:.2f}"
+        )
+    LOG.info("budget guard: planned $%.2f <= cap $%.2f", total, cap_usd)
     return total, plan
 
 

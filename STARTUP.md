@@ -41,14 +41,15 @@ Last verified live run on 2026-12-15:
 | Count | Value |
 |---|---|
 | Social posts | 459 (naver 450 · telegram 9 · lihkg 0 asset mentions) |
-| News / bars / feature rows | 145 / 655 / 655 |
+| News / bars / feature rows | 73 / 655 / 655 |
 | Bar / daily predictions | 600 / 50 |
 | Cost | $0.00 |
 
-Ridge next-bar accuracy 49.2% vs 56.3% majority (95% CI 45.2–53.2%, IC +0.039);
-logistic 52.3%; next-day ridge 48.0% vs 38.0% majority. Ablation on the same
-splits: price only 47.8%, sentiment only 53.8%, both 49.2% — the text layer
-carries the signal here and adding price columns lowers accuracy.
+Ridge next-bar accuracy 49.8% vs 56.3% majority (95% CI 45.8–53.8%, IC +0.039);
+logistic 52.7%; next-day ridge 48.0% vs 38.0% majority. Ablation on the same
+splits: price only 47.8%, sentiment only 54.3%, both 49.8%. Arms are unpaired
+and each 95% interval is about +/-4.0pp, so the gap is suggestive, not
+significant; the table is there to be checked.
 
 `APIFY_MAX_COST_USD` still exists: the guard prices every planned event first and
 refuses when the cap cannot cover it. Public endpoints price at $0.00, so it

@@ -296,13 +296,20 @@ def _metrics_table(metrics: dict, *, title: str) -> str:
 def _daily_exchange_table(rows: list[dict]) -> str:
     if not rows:
         return "<p class='muted'>Not enough daily history in this window.</p>"
-    body = "".join(
-        f"<tr><td>{_esc(row['exchange'])}</td><td class='num'>{row['n']}</td>"
-        f"<td class='num'>{row['accuracy'] * 100:.1f}%</td>"
-        f"<td class='num'>{row['mae'] * 10000:+.1f} bp</td>"
-        f"<td class='num'>{row['ic']:+.3f}</td></tr>"
-        for row in rows
-    )
+
+    def _cells(row: dict) -> str:
+        mae_value = row.get("mae")
+        ic_value = row.get("ic")
+        mae_text = f"{mae_value * 10000:+.1f} bp" if mae_value is not None else "—"
+        ic_text = f"{ic_value:+.3f}" if ic_value is not None else "—"
+        return (
+            f"<tr><td>{_esc(row['exchange'])}</td><td class='num'>{row['n']}</td>"
+            f"<td class='num'>{row['accuracy'] * 100:.1f}%</td>"
+            f"<td class='num'>{mae_text}</td>"
+            f"<td class='num'>{ic_text}</td></tr>"
+        )
+
+    body = "".join(_cells(row) for row in rows)
     return (
         "<div class='scroll'><table><thead><tr><th>Exchange</th><th class='num'>n</th>"
         "<th class='num'>Next-day acc.</th><th class='num'>MAE</th><th class='num'>IC</th>"
@@ -325,9 +332,12 @@ def _ablation_table(ablation: dict) -> str:
         logistic = block.get("logistic") or {}
         if not ridge:
             continue
+        ci = ridge.get("ci95_halfwidth")
+        ci_text = f"±{ci * 100:.1f}" if ci is not None else "—"
         rows.append(
             f"<tr><td>{label}</td><td class='num'>{block.get('features', 0)}</td>"
             f"<td class='num'>{ridge['accuracy'] * 100:.1f}%</td>"
+            f"<td class='num'>{ci_text}</td>"
             f"<td class='num'>{ridge['ic']:+.3f}</td>"
             f"<td class='num'>{ridge['mae'] * 10000:+.1f} bp</td>"
             f"<td class='num'>{logistic['accuracy'] * 100:.1f}%</td></tr>"
@@ -336,8 +346,11 @@ def _ablation_table(ablation: dict) -> str:
         return "<p class='muted'>Not available.</p>"
     return (
         "<div class='scroll'><table><thead><tr><th>Feature set</th><th class='num'>Cols</th>"
-        "<th class='num'>Ridge acc.</th><th class='num'>Ridge IC</th><th class='num'>Ridge MAE</th>"
+        "<th class='num'>Ridge acc.</th><th class='num'>95% CI (±pp)</th><th class='num'>Ridge IC</th>"
+        "<th class='num'>Ridge MAE</th>"
         f"<th class='num'>Logistic acc.</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
+        "<p class='muted'>Intervals are per arm (normal approximation) and the arms are "
+        "unpaired, so an accuracy gap inside these bounds is not evidence of a difference.</p>"
     )
 
 

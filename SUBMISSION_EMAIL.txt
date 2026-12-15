@@ -36,21 +36,20 @@ Endpoints
 
 Honest results
 - LIVE RUN COMPLETED on 2026-12-15, 10-day window, all free endpoints:
-  459 posts (LIHKG 0 asset mentions, Naver 450, Telegram 9), 145 news items,
+  459 posts (LIHKG 0 asset mentions, Naver 450, Telegram 9), 73 news items,
   655 bars, 600 out-of-sample bar predictions, 50 next-day predictions.
   Cost $0.00. The report carries a LIVE badge and the live counts, and a live
   sample is committed at docs/sample_report.html.
-- Next-bar direction accuracy: ridge 49.2% versus 56.3% majority baseline,
-  95% CI 45.2-53.2%; Spearman IC +0.039; logistic 52.3%. The bar model did not
+- Next-bar direction accuracy: ridge 49.8% versus 56.3% majority baseline,
+  95% CI 45.8-53.8%; Spearman IC +0.039; logistic 52.7%. The bar model did not
   beat the baseline in this window.
 - Next-day direction accuracy: ridge 48.0% versus 38.0% majority (HKEX 52.0%,
   KRX 44.0%, IC -0.158).
 - Ablation on identical splits, which is the question that matters: price
-  columns only 47.8% (IC -0.014), sentiment columns only 53.8% (IC -0.031),
-  both 49.2% (IC +0.039). The text layer carries more directional information
-  than the price series in this window, and adding price on top of it lowers
-  accuracy. Ten days is a small sample; the table exists so the claim can be
-  checked rather than asserted.
+  columns only 47.8% (IC -0.014), sentiment columns only 54.3% (IC -0.024),
+  both 49.8% (IC +0.039). Each arm's 95% interval is about +/-4.0pp at n=600
+  and the arms are unpaired, so the 6.0pp gap is suggestive, not significant.
+  The table is published so the claim can be checked rather than asserted.
 - LIHKG is the one weak lane. Its keyword index still answers with 2017-2018
   mega-threads, and its category feed is rate-limited from this host. The lane
   fetched 6 finance threads, all of them about US names, so HKEX asset

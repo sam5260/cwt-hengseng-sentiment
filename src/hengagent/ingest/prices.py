@@ -108,6 +108,11 @@ def fetch_all(config, *, cache_dir: Path | None = None) -> list[Bar]:
     range_ = str(prices_cfg.get("range", "10d"))
     bars: list[Bar] = []
     for asset in config.assets:
-        bars.extend(fetch_bars(asset, interval=interval, range_=range_, cache_dir=cache_dir))
+        try:
+            bars.extend(fetch_bars(asset, interval=interval, range_=range_, cache_dir=cache_dir))
+        except (RuntimeError, OSError) as exc:
+            # One dead symbol contributes zero bars; the pipeline still refuses
+            # to train if every symbol is dead, so the run fails closed, not open.
+            LOG.warning("price lane dead for %s: %s -- contributing 0 bars", asset.symbol, exc)
         time.sleep(0.8)
     return bars

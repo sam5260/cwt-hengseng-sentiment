@@ -25,15 +25,18 @@ Line count: ~4k. Tests: 46, all green. Live run: done, $0.00.
 - [x] Watermark system removed; plain footer and `<meta name="author">` only
 - [x] `doctor` with source list, cost plan, readiness; console-encoding hardened
       so a cp1252 terminal cannot kill a successful run
-- [x] 46 tests green, including no-lookahead, adapters, budget, daily, S/R, badges,
+- [x] 53 tests green, including no-lookahead, adapters, budget, daily, S/R, badges,
       and a cp1252 subprocess regression
 - [x] Secret scan; `.gitignore` covers `.env*`, `out/`, `out-live/`, `*.zip`
 - [x] `docs/REQUIREMENTS_CHECKLIST.md`, `docs/SUBMISSION.md`, `SUBMISSION_EMAIL.txt`
 - [x] Deterministic release packaging (`tools/package.py`)
-- [x] Live run recorded: 460 posts, 145 news, 655 bars, 600 bar predictions,
+- [x] Live run recorded: 459 posts, 73 news, 655 bars, 600 bar predictions,
       50 daily predictions, cost $0.00
 - [x] Live sample report committed as `docs/sample_report.html`
 - [x] Git repository initialised, first commit made
+- [x] Independent audit fixes: budget cap read from env and enforced, per-symbol
+      price isolation, LIHKG/news window cutoffs, honest lane spans in manifest,
+      daily logistic no longer borrows ridge MAE, ablation intervals in report
 
 ## Open
 

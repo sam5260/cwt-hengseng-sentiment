@@ -1,6 +1,6 @@
 # Submission — CWT HengSeng Sentiment Agent
 
-Author: Samar Rai · samarrai2612@gmail.com · 2026-12-14
+Author: Samar Rai · samarrai2612@gmail.com · 2026-12-15
 
 ## What is verified in this checkout
 
@@ -10,33 +10,34 @@ Executed here, stdlib-only Python, free public endpoints only:
 python run.py doctor          # sources, cost plan ($0.00), readiness — exit 0
 python run.py run --days 10   # live pull + full report — exit 0
 python run.py demo            # deterministic synthetic run — exit 0
-python run.py selftest        # 47 tests — OK
+python run.py selftest        # 53 tests — OK
 python tools/secret_scan.py   # no secrets — exit 0
 python tools/package.py       # release zip, refuses on a secret finding
 ```
 
 ### Live run (LIVE badge, real endpoints, zero cost)
 
-Window 2026-12-02 → 2026-12-15 UTC, 10 assets, 60-minute bars.
+Window 2026-12-02 → 2026-12-15 UTC for bars; posts and news 2026-12-07 → 2026-12-15. 10 assets, 60-minute bars.
 
 | Count | Value |
 |---|---|
 | Social posts | 459 (Naver 450 · Telegram 9 · LIHKG 0 asset mentions) |
-| News items | 145 |
+| News items | 73 |
 | Price bars | 655 |
 | Bar predictions | 600 out-of-sample |
 | Next-day predictions | 50 |
 | Cost | $0.00 |
 
-Next-bar direction: ridge 49.2% vs 56.3% majority, 95% CI 45.2–53.2%,
-Spearman IC +0.039; logistic 52.3%. Next-day direction: ridge 48.0% vs 38.0%
+Next-bar direction: ridge 49.8% vs 56.3% majority, 95% CI 45.8–53.8%,
+Spearman IC +0.039; logistic 52.7%. Next-day direction: ridge 48.0% vs 38.0%
 majority (HKEX 52.0%, KRX 44.0%). The models did not beat the majority
 baseline on the bar task; the report states it on the page.
 
 **Ablation**, identical splits: price columns only 47.8% (IC −0.014, 4 cols),
-sentiment columns only 53.8% (IC −0.031, 15 cols), both 49.2% (IC +0.039,
-19 cols). The text layer does the work here and the price columns dilute it in
-this window. That is the honest reading of ten days, not a tuned result.
+sentiment columns only 54.3% (IC −0.024, 15 cols), both 49.8% (IC +0.039,
+19 cols). Arms are unpaired and each 95% interval is about ±4.0pp, so the gap
+is suggestive rather than significant. That is the honest reading of ten days,
+not a tuned result.
 
 A live sample is committed at `docs/sample_report.html`.
 
@@ -61,7 +62,7 @@ validation, not a market edge.
   threads; whether those threads mention the five HKEX names is a property of
   the day, not of the code. In the recorded window they did not.
 - **Telegram HK coverage.** Channel search returns dated mentions, but only
-  for channels that post tickers in English. The recorded window yielded 10.
+  for channels that post tickers in English. The recorded window yielded 9.
 - **Sustained uptime.** Both remaining social lanes are public endpoints with
   no SLA. They are paced and time-budgeted, and they degrade to zero for a
   source rather than failing the run.
@@ -73,7 +74,7 @@ validation, not a market edge.
 ```bash
 git clone https://github.com/sam5260/cwt-hengseng-sentiment && cd cwt-hengseng-sentiment
 python run.py demo        # no keys, deterministic, writes out/report.html
-python run.py selftest    # 47 tests
+python run.py selftest    # 53 tests
 python run.py run --days 10   # live, still no keys
 ```
 

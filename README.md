@@ -69,7 +69,7 @@ python run.py run --days 10   # ingest, score, walk-forward, report
   fail the run. The per-source counts in `manifest.json` make that visible.
 - If the model does not beat the baselines, the report says so; nothing is
   tuned after seeing the test results.
-- **LIVE RUN COMPLETED** in this checkout on 2026-12-14. Numbers below.
+- **LIVE RUN COMPLETED** in this checkout on 2026-12-15. Numbers below.
 
 ### Cost guard
 
@@ -150,23 +150,25 @@ than one blended number.
 
 | Metric | Value |
 |---|---|
-| Window | 2026-12-02 00:00 → 2026-12-15 07:30 UTC |
+| Window | Bars 2026-12-02 → 2026-12-15 · posts 2026-12-07 → 2026-12-15 · news 2026-12-07 → 2026-12-15 UTC |
 | Social posts | 459 (naver 450 · telegram 9 · lihkg 0 asset mentions) |
-| News / bars / feature rows | 145 / 655 / 655 |
+| News / bars / feature rows | 73 / 655 / 655 |
 | Walk-forward splits | 120 |
 | Out-of-sample bar predictions | 600 |
 | Next-day predictions | 50 |
-| Ridge direction accuracy (n+1 bar) | 49.2% vs 56.3% majority; 95% CI 45.2–53.2% |
-| Logistic direction accuracy | 52.3%; 95% CI 48.5–56.7% |
-| Ridge MAE / Spearman IC | 0.00762 / +0.039 |
+| Ridge direction accuracy (n+1 bar) | 49.8% vs 56.3% majority; 95% CI 45.8–53.8% |
+| Logistic direction accuracy | 52.7%; 95% CI 48.8–57.2% |
+| Ridge MAE / Spearman IC | 0.00756 / +0.039 |
 | Next-day ridge accuracy | 48.0% vs 38.0% majority (HKEX 52.0%, KRX 44.0%, IC −0.158) |
 | Cost | $0.00 |
 
 **Ablation, same splits.** Price columns only 47.8% (IC −0.014, 4 cols);
-sentiment columns only 53.8% (IC −0.031, 15 cols); both 49.2% (IC +0.039,
-19 cols). The text layer carries more directional information than the price
-series in this window, and adding price on top of it *lowers* accuracy. That is
-the honest reading of a ten-day sample, not a result to tune away.
+sentiment columns only 54.3% (IC −0.024, 15 cols); both 49.8% (IC +0.039,
+19 cols). Each arm's 95% interval is about ±4.0pp at n=600 and the arms are
+unpaired, so the 6.0pp gap between sentiment-only and price-only is suggestive,
+not significant. The table is published so the claim can be checked, not so it
+can be asserted: on this sample the text layer is the better single view and
+adding price on top of it does not help.
 
 The best ridge variant still trails the 56.3% majority baseline. Nothing was
 re-tuned after seeing these numbers.
@@ -225,7 +227,7 @@ feature columns, next-day target alignment and walk-forward training cutoff,
 support/resistance math, budget guard refusal, plan shape, LIVE vs DEMO badge,
 end-to-end demo determinism, CLI smoke.
 
-47 tests at the last run.
+53 tests at the last run.
 
 ---
 
@@ -242,7 +244,7 @@ end-to-end demo determinism, CLI smoke.
 - Public endpoints have no SLA. LIHKG throttles aggressively and its search
   index is stale; Telegram previews only expose what a channel posts publicly.
   Both lanes degrade to zero rather than failing the run, and the zero is shown.
-- Contractor coverage is a property of the day: on 2026-12-14 HK retail forums
+- Contractor coverage is a property of the day: on 2026-12-15 HK retail forums
   were discussing US names, so the HKEX social read leaned on Telegram.
 
 ---

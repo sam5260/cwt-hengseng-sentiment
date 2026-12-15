@@ -152,7 +152,7 @@ def evaluate_daily(
     truth_ret = [row["y_ret"] for row in predictions]
     methods = {
         "ridge": _summarise(truth_dir, [row["pred_dir"] for row in predictions], truth_ret, [row["pred_ret"] for row in predictions]),
-        "logistic": _summarise(truth_dir, [row["logistic_dir"] for row in predictions], truth_ret, [row["pred_ret"] for row in predictions]),
+        "logistic": _summarise(truth_dir, [row["logistic_dir"] for row in predictions], truth_ret, None),
         "majority": _summarise(truth_dir, [row["majority_dir"] for row in predictions], truth_ret, None),
         "always_long": _summarise(truth_dir, [1] * len(predictions), truth_ret, None),
     }
