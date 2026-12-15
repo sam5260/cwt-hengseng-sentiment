@@ -93,7 +93,7 @@ def _live_bundle(
     LOG.info("fetching news (Yahoo RSS / Google News RSS)")
     news_raw = free.fetch_news(config, days=days, cache_dir=cache)
     LOG.info("fetching price bars (Yahoo chart v8)")
-    bars = prices.fetch_all(config, cache_dir=cache)
+    bars = prices.fetch_all(config, cache_dir=cache, days=days)
     return lihkg_raw, naver_raw, telegram_raw, news_raw, bars
 
 
@@ -187,7 +187,7 @@ def _latest_snapshot(
                 "price_ts": series[-1].ts,
                 "change": float(row.features.get("ret_1", 0.0)),
                 "sentiment": float(row.features.get("sent_eng", 0.0)),
-                "mentions": int(row.mentions),
+                "mentions": int(sum(counts.values())),
                 "mentions_by_source": {
                     "lihkg": int(counts.get("lihkg", 0)),
                     "naver": int(counts.get("naver", 0)),

@@ -150,28 +150,28 @@ than one blended number.
 
 | Metric | Value |
 |---|---|
-| Window | Bars 2026-12-02 → 2026-12-15 · posts 2026-12-07 → 2026-12-15 · news 2026-12-07 → 2026-12-15 UTC |
+| Window | Bars 2026-12-07 → 2026-12-15 · posts 2026-12-07 → 2026-12-15 · news 2026-12-07 → 2026-12-15 UTC |
 | Social posts | 459 (naver 450 · telegram 9 · lihkg 0 asset mentions) |
-| News / bars / feature rows | 73 / 655 / 655 |
-| Walk-forward splits | 120 |
-| Out-of-sample bar predictions | 600 |
-| Next-day predictions | 50 |
-| Ridge direction accuracy (n+1 bar) | 49.8% vs 56.3% majority; 95% CI 45.8–53.8% |
-| Logistic direction accuracy | 52.7%; 95% CI 48.8–57.2% |
-| Ridge MAE / Spearman IC | 0.00756 / +0.039 |
-| Next-day ridge accuracy | 48.0% vs 38.0% majority (HKEX 52.0%, KRX 44.0%, IC −0.158) |
+| News / bars / feature rows | 74 / 460 / 460 |
+| Walk-forward splits | 79 |
+| Out-of-sample bar predictions | 395 |
+| Next-day predictions | 10 |
+| Ridge direction accuracy (n+1 bar) | 45.1% vs 50.6% majority; 95% CI 40.3–50.4% |
+| Logistic direction accuracy | 49.6%; 95% CI 44.6–54.4% |
+| Ridge MAE / Spearman IC | 0.00812 / −0.123 |
+| Next-day ridge accuracy | 50.0% vs 10.0% majority (HKEX 60.0%, KRX 40.0%; n=10) |
 | Cost | $0.00 |
 
-**Ablation, same splits.** Price columns only 47.8% (IC −0.014, 4 cols);
-sentiment columns only 54.3% (IC −0.024, 15 cols); both 49.8% (IC +0.039,
-19 cols). Each arm's 95% interval is about ±4.0pp at n=600 and the arms are
-unpaired, so the 6.0pp gap between sentiment-only and price-only is suggestive,
-not significant. The table is published so the claim can be checked, not so it
-can be asserted: on this sample the text layer is the better single view and
-adding price on top of it does not help.
+**Ablation, same splits.** Price columns only 40.3% (IC −0.215, 4 cols);
+sentiment columns only 44.1% (IC −0.043, 15 cols); both 45.1% (IC −0.123,
+19 cols). No arm beats the 50.6% majority baseline. The previous build
+reported sentiment ahead of price; that gap was partly lookahead. Training
+rows were filtered on feature time, so an overnight bar's label could close
+after the test bar. Filtering on the label timestamp (and, for the daily
+model, on the label date across the two exchange calendars) removed the
+advantage. Per-arm interval is ±4.9pp and the arms are unpaired.
 
-The best ridge variant still trails the 56.3% majority baseline. Nothing was
-re-tuned after seeing these numbers.
+Nothing was re-tuned after seeing these numbers.
 
 **LIHKG is the weak lane.** Its keyword index still answers with 2017–2018
 mega-threads; its category feed is live but rate-limits this host after a few
@@ -185,12 +185,12 @@ about US names, so HKEX asset mentions came from Telegram alone. The zero is in
 |---|---|
 | Posts | 3,612 (lihkg 1,354 · naver 1,351 · telegram 907) |
 | News / bars / feature rows | 193 / 600 / 600 |
-| Walk-forward splits | 55 |
-| Out-of-sample bar predictions | 550 |
-| Next-day predictions | 50 |
-| Logistic direction accuracy (n+1 bar) | 62.2% vs 50.9% majority; 95% CI 58.2–66.0% |
-| Ridge MAE / Spearman IC | 0.00535 / +0.401 |
-| Next-day ridge accuracy | 48.0% vs 58.0% majority (below baseline, reported as-is) |
+| Walk-forward splits | 54 |
+| Out-of-sample bar predictions | 540 |
+| Next-day predictions | 40 |
+| Logistic direction accuracy (n+1 bar) | 61.9% vs 51.7% majority; 95% CI 58.1–65.6% |
+| Ridge MAE / Spearman IC | 0.00537 / +0.391 |
+| Next-day ridge accuracy | 45.0% vs 60.0% majority (below baseline, reported as-is) |
 
 The synthetic generator plants a weak sentiment→next-bar signal so the
 walk-forward logic has something honest to find. The next-day result is weak by
@@ -227,7 +227,7 @@ feature columns, next-day target alignment and walk-forward training cutoff,
 support/resistance math, budget guard refusal, plan shape, LIVE vs DEMO badge,
 end-to-end demo determinism, CLI smoke.
 
-53 tests at the last run.
+56 tests at the last run.
 
 ---
 

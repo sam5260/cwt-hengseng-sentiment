@@ -394,7 +394,7 @@ def render_report(
     source_text = " · ".join(f"{name} {count}" for name, count in sorted(counts.items())) or "none"
 
     methods = metrics.get("methods", {})
-    headline = methods.get("logistic") or methods.get("ridge") or {}
+    headline = methods.get("ridge") or methods.get("logistic") or {}
     baseline = methods.get("majority") or {}
     daily_methods = daily.get("methods", {})
     daily_headline = daily_methods.get("ridge") or {}

@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import csv
 import os
 import random
 import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -23,7 +24,7 @@ from hengagent.daily import build_daily_rows, evaluate_daily
 from hengagent.features import FEATURE_NAMES, SOCIAL_SOURCES, build_features, support_resistance
 from hengagent.ingest import free, prices, synthetic
 from hengagent.model import Ridge, spearman
-from hengagent.models import Bar, Post
+from hengagent.models import Bar, FeatureRow, Post
 from hengagent.normalize import (
     AliasIndex,
     dedupe_news,
@@ -284,6 +285,29 @@ class TestValidation(unittest.TestCase):
             self.assertLessEqual(latest_train, split.test_ts - gap)
             self.assertTrue(all(rows[index].ts == split.test_ts for index in split.test))
 
+    def test_train_labels_are_realised_before_the_test_bar(self):
+        """A 23:30 row whose label closes at 09:30 must not train the 09:30 split."""
+        late = datetime(2026, 12, 14, 23, 30, tzinfo=UTC)
+        morning = datetime(2026, 12, 15, 9, 30, tzinfo=UTC)
+        next_bar = datetime(2026, 12, 15, 10, 30, tzinfo=UTC)
+
+        def row(symbol: str, ts: datetime, label_ts: datetime) -> FeatureRow:
+            return FeatureRow(
+                symbol=symbol,
+                exchange="HKEX",
+                ts=ts,
+                x=[0.0],
+                target_ret=0.01,
+                close=1.0,
+                label_ts=label_ts,
+            )
+
+        rows = [row("A", late, morning), row("B", morning, next_bar)]
+        splits = walk_forward(rows, min_train=0, embargo_bars=1, bar_minutes=60)
+        target = next(split for split in splits if split.test_ts == morning)
+        self.assertEqual(target.test, [1])
+        self.assertNotIn(0, target.train)
+
 
 class TestModel(unittest.TestCase):
     def test_ridge_recovers_linear_structure(self):
@@ -308,6 +332,15 @@ class TestEndToEnd(unittest.TestCase):
             self.assertTrue(first.report_path.exists())
             self.assertTrue(first.predictions_path.exists())
             self.assertTrue((first.report_path.parent / "tickers.csv").exists())
+
+            with (first.report_path.parent / "tickers.csv").open(encoding="utf-8") as handle:
+                tickers = list(csv.DictReader(handle))
+            self.assertTrue(tickers)
+            for item in tickers:
+                per_source = sum(
+                    int(item[f"mentions_{name}"]) for name in ("lihkg", "naver", "telegram")
+                )
+                self.assertEqual(int(item["mentions_total"]), per_source, item["ticker"])
 
             html = first.report_path.read_text(encoding="utf-8")
             self.assertIn("Samar Rai", html)
@@ -351,13 +384,15 @@ class TestEndToEnd(unittest.TestCase):
         proc = subprocess.run(
             [sys.executable, str(ROOT / "run.py"), "doctor"],
             capture_output=True,
-            text=True,
+            text=False,
             env=env,
             timeout=180,
         )
-        self.assertEqual(proc.returncode, 0, proc.stderr[-800:])
-        self.assertNotIn("UnicodeEncodeError", proc.stderr)
-        self.assertIn("keys needed : none", proc.stdout)
+        stdout = proc.stdout.decode("utf-8", "replace")
+        stderr = proc.stderr.decode("utf-8", "replace")
+        self.assertEqual(proc.returncode, 0, stderr[-800:])
+        self.assertNotIn("UnicodeEncodeError", stderr)
+        self.assertIn("keys needed : none", stdout)
 
     def test_report_badge_follows_mode(self):
         config = load_config()
@@ -370,6 +405,18 @@ class TestEndToEnd(unittest.TestCase):
         self.assertIn("badge demo", demo)
         self.assertIn("DEMO — SYNTHETIC DATA", demo)
         self.assertNotIn("badge live", demo)
+
+    def test_release_package_skips_generated_output(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("release_package", ROOT / "tools" / "package.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        files = module.collect(ROOT)
+        self.assertTrue(files)
+        self.assertFalse(any("out-live" in path.parts for path in files))
+        self.assertFalse(any("out" == part for path in files for part in path.parts))
+        self.assertIn(Path("src/hengagent/pipeline.py"), files)
 
 
 class TestPerSource(unittest.TestCase):
@@ -497,6 +544,22 @@ class TestDaily(unittest.TestCase):
         self.assertIsNone(result["methods"]["logistic"]["mae"])
         self.assertIsNone(result["methods"]["logistic"]["ic"])
         self.assertIsNotNone(result["methods"]["ridge"]["mae"])
+
+    def test_daily_training_excludes_labels_that_close_on_the_test_day(self):
+        from hengagent.daily import DailyRow, _training_rows
+
+        d1, d2, d3 = date(2026, 12, 14), date(2026, 12, 15), date(2026, 12, 16)
+        hkex = DailyRow(
+            "0700.HK", "HKEX", d1, datetime(2026, 12, 14, 8, 0, tzinfo=UTC), 1.0, [0.0], {}, 0.01, d2
+        )
+        krx = DailyRow(
+            "005930.KS", "KRX", d2, datetime(2026, 12, 15, 6, 30, tzinfo=UTC), 1.0, [0.0], {}, 0.01, d3
+        )
+        self.assertEqual(_training_rows([hkex], d2), [])
+        earlier = DailyRow(
+            "9988.HK", "HKEX", d1, datetime(2026, 12, 14, 8, 0, tzinfo=UTC), 1.0, [0.0], {}, 0.01, d1
+        )
+        self.assertEqual(_training_rows([earlier, hkex, krx], d2), [earlier])
 
 
 class TestFreeSources(unittest.TestCase):

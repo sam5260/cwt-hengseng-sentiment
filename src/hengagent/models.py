@@ -210,6 +210,7 @@ class FeatureRow:
     target_ret: float | None
     close: float
     next_close: float | None = None
+    label_ts: datetime | None = None
     mentions: int = 0
     features: dict[str, float] = field(default_factory=dict)
 
@@ -228,6 +229,7 @@ class FeatureRow:
             "target_ret": self.target_ret,
             "close": self.close,
             "next_close": self.next_close,
+            "label_ts": iso(self.label_ts) if self.label_ts else None,
             "mentions": self.mentions,
             "features": self.features,
         }

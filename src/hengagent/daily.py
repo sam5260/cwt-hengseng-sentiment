@@ -6,7 +6,9 @@ model in `model.py` covers the first reading; this module covers the second.
 Definition used here: for each asset and each local trading date D, the features
 are those of the last bar of D (all known at that close) and the target is the
 return from the close of D to the close of the next local trading date with
-bars. Training for test date D only uses rows from dates strictly before D.
+bars. Training for test date D only uses rows whose label closed on a date
+strictly before D: cross-exchange calendars differ, so a HKEX row from D-1 can
+have a target that closes on D and would otherwise leak.
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ class DailyRow:
     x: list[float]
     features: dict[str, float]
     target_ret: float | None = None
+    label_day: date | None = None
 
 
 def _local_day(stamp: datetime, exchange: str) -> date:
@@ -80,6 +83,7 @@ def build_daily_rows(
                 following = series[index + 1]
                 if following.close:
                     item.target_ret = following.close / item.close - 1.0
+                    item.label_day = following.day
             daily.append(item)
 
     daily.sort(key=lambda item: (item.day, item.symbol))
@@ -103,6 +107,15 @@ def _summarise(
     }
 
 
+def _training_rows(rows: list[DailyRow], day: date) -> list[DailyRow]:
+    """Rows whose label closed strictly before the test date.
+
+    Cross-exchange calendars differ: a HKEX row from D-1 can have a target that
+    closes on D, so filtering on the feature date alone leaks into a KRX test.
+    """
+    return [row for row in rows if row.label_day is not None and row.label_day < day]
+
+
 def evaluate_daily(
     daily: list[DailyRow],
     *,
@@ -115,7 +128,7 @@ def evaluate_daily(
     predictions: list[dict] = []
 
     for day in days:
-        train = [row for row in labelled if row.day < day]
+        train = _training_rows(labelled, day)
         test = [row for row in labelled if row.day == day]
         if len(train) < min_train or not test:
             continue

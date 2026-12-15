@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Sequence
 from urllib.parse import urlencode
@@ -102,17 +102,26 @@ def _fetch(asset: Asset, interval: str, range_: str) -> list[Bar]:
     raise RuntimeError(f"yahoo chart failed for {asset.symbol}: {last_error}")
 
 
-def fetch_all(config, *, cache_dir: Path | None = None) -> list[Bar]:
+def fetch_all(config, *, cache_dir: Path | None = None, days: int | None = None) -> list[Bar]:
     prices_cfg = config.sources.get("prices", {})
     interval = str(prices_cfg.get("interval", "60m"))
-    range_ = str(prices_cfg.get("range", "10d"))
+    if days is not None:
+        days = max(1, int(days))
+        range_ = f"{days}d"
+    else:
+        range_ = str(prices_cfg.get("range", "10d"))
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days) if days is not None else None
     bars: list[Bar] = []
     for asset in config.assets:
         try:
-            bars.extend(fetch_bars(asset, interval=interval, range_=range_, cache_dir=cache_dir))
+            chunk = fetch_bars(asset, interval=interval, range_=range_, cache_dir=cache_dir)
         except (RuntimeError, OSError) as exc:
             # One dead symbol contributes zero bars; the pipeline still refuses
             # to train if every symbol is dead, so the run fails closed, not open.
             LOG.warning("price lane dead for %s: %s -- contributing 0 bars", asset.symbol, exc)
+            chunk = []
+        if cutoff is not None:
+            chunk = [bar for bar in chunk if bar.ts >= cutoff]
+        bars.extend(chunk)
         time.sleep(0.8)
     return bars

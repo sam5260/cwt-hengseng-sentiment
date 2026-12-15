@@ -29,6 +29,7 @@ SKIP_DIRS = {
     ".mypy_cache",
     ".pytest_cache",
     "out",
+    "out-live",
 }
 TEXT_SUFFIXES = {
     ".py",

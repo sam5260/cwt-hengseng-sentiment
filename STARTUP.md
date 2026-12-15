@@ -25,9 +25,9 @@ python tools/secret_scan.py
 - Demo output is **synthetic** and the report says `DEMO — SYNTHETIC DATA` on a
   visible banner. It proves the pipeline, not a market edge.
 - Last verified demo: 3,612 posts (lihkg 1,354 · naver 1,351 · telegram 907),
-  193 news, 600 bars, 55 splits, 550 bar predictions, 50 daily predictions.
-  Logistic direction accuracy 62.2% vs 50.9% majority; ridge IC +0.401.
-  Next-day ridge 48.0% vs 58.0% majority — below baseline, shown as-is.
+  193 news, 600 bars, 54 splits, 540 bar predictions, 40 daily predictions.
+  Logistic direction accuracy 61.9% vs 51.7% majority; ridge IC +0.391.
+  Next-day ridge 45.0% vs 60.0% majority — below baseline, shown as-is.
 
 ## 2. Live mode (free, no credentials)
 
@@ -41,15 +41,16 @@ Last verified live run on 2026-12-15:
 | Count | Value |
 |---|---|
 | Social posts | 459 (naver 450 · telegram 9 · lihkg 0 asset mentions) |
-| News / bars / feature rows | 73 / 655 / 655 |
-| Bar / daily predictions | 600 / 50 |
+| News / bars / feature rows | 74 / 460 / 460 |
+| Bar / daily predictions | 395 / 10 |
 | Cost | $0.00 |
 
-Ridge next-bar accuracy 49.8% vs 56.3% majority (95% CI 45.8–53.8%, IC +0.039);
-logistic 52.7%; next-day ridge 48.0% vs 38.0% majority. Ablation on the same
-splits: price only 47.8%, sentiment only 54.3%, both 49.8%. Arms are unpaired
-and each 95% interval is about +/-4.0pp, so the gap is suggestive, not
-significant; the table is there to be checked.
+Ridge next-bar accuracy 45.1% vs 50.6% majority (95% CI 40.3–50.4%, IC −0.123);
+logistic 49.6%; next-day ridge 50.0% vs 10.0% majority on n=10. Ablation on the
+same splits: price only 40.3%, sentiment only 44.1%, both 45.1%. No arm beats
+the majority. An earlier build showed sentiment ahead; that gap was partly
+lookahead in the training filter (feature time instead of label time), now
+fixed. Arms are unpaired and each 95% interval is about ±4.9pp.
 
 `APIFY_MAX_COST_USD` still exists: the guard prices every planned event first and
 refuses when the cap cannot cover it. Public endpoints price at $0.00, so it

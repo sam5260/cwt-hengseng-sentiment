@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-15. Author: Samar Rai · samarrai2612@gmail.com
 
-Line count: ~4k. Tests: 46, all green. Live run: done, $0.00.
+Line count: ~4.4k. Tests: 56, all green. Live run: done, $0.00.
 
 ## Done
 
@@ -25,23 +25,30 @@ Line count: ~4k. Tests: 46, all green. Live run: done, $0.00.
 - [x] Watermark system removed; plain footer and `<meta name="author">` only
 - [x] `doctor` with source list, cost plan, readiness; console-encoding hardened
       so a cp1252 terminal cannot kill a successful run
-- [x] 53 tests green, including no-lookahead, adapters, budget, daily, S/R, badges,
+- [x] 56 tests green, including no-lookahead, adapters, budget, daily, S/R, badges,
       and a cp1252 subprocess regression
 - [x] Secret scan; `.gitignore` covers `.env*`, `out/`, `out-live/`, `*.zip`
 - [x] `docs/REQUIREMENTS_CHECKLIST.md`, `docs/SUBMISSION.md`, `SUBMISSION_EMAIL.txt`
 - [x] Deterministic release packaging (`tools/package.py`)
-- [x] Live run recorded: 459 posts, 73 news, 655 bars, 600 bar predictions,
-      50 daily predictions, cost $0.00
+- [x] Live run recorded: 459 posts, 74 news, 460 bars, 395 bar predictions,
+      10 daily predictions, cost $0.00
 - [x] Live sample report committed as `docs/sample_report.html`
 - [x] Git repository initialised, first commit made
 - [x] Independent audit fixes: budget cap read from env and enforced, per-symbol
       price isolation, LIHKG/news window cutoffs, honest lane spans in manifest,
       daily logistic no longer borrows ridge MAE, ablation intervals in report
+- [x] Lookahead removed from both walk-forwards: train rows are filtered by the
+      label timestamp (bar model) and the label date (daily model), which closes
+      overnight and cross-exchange leaks; numbers re-run and documentation
+      rewritten around the lower, honest results
+- [x] `--days` drives the Yahoo range; mentions total is the sum of per-source
+      counts; release package and secret scan skip `out-live/`
 
 ## Open
 
-- [ ] Push to a remote and send the link (user action; commands in
-      `docs/SUBMISSION.md`)
+- [x] Push to a remote and send the link — https://github.com/sam5260/cwt-hengseng-sentiment
+- [ ] Send the email draft to the reviewer, including the HKEX coverage caveat
+      and the token position (both are in `SUBMISSION_EMAIL.txt`)
 - [ ] Decide whether the LIHKG lane is worth keeping: it is throttled, its
       keyword index is stale, and it contributed 0 asset mentions in the live
       window. Options: keep as best-effort, swap for a second Telegram/Naver

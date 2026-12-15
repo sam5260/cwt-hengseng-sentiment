@@ -193,9 +193,11 @@ def build_features(
             if index + 1 < len(series):
                 target_ret = series[index + 1].close / bar.close - 1.0
                 next_close = series[index + 1].close
+                label_ts = series[index + 1].ts
             else:
                 target_ret = None
                 next_close = None
+                label_ts = None
 
             rows.append(
                 FeatureRow(
@@ -206,6 +208,7 @@ def build_features(
                     target_ret=target_ret,
                     close=bar.close,
                     next_close=next_close,
+                    label_ts=label_ts,
                     mentions=mentions,
                     features=features,
                 )
