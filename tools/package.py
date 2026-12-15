@@ -22,8 +22,19 @@ SKIP_DIRS = {
     "out",
     "out-live",
 }
-SKIP_SUFFIXES = {".pyc", ".pyo", ".zip", ".log"}
-SKIP_NAMES = {".env", ".DS_Store"}
+SKIP_SUFFIXES = {
+    ".pyc",
+    ".pyo",
+    ".zip",
+    ".log",
+    ".pem",
+    ".key",
+    ".p12",
+    ".pfx",
+    ".crt",
+    ".cer",
+}
+SKIP_NAMES = {".env", ".DS_Store", ".netrc"}
 STAMP = (2026, 12, 11, 0, 0, 0)
 
 
@@ -37,6 +48,10 @@ def collect(root: Path) -> list[Path]:
             continue
         if path.suffix in SKIP_SUFFIXES or path.name in SKIP_NAMES:
             continue
+        # Every .env variant is excluded, including the blank template: the
+        # release runs with an empty environment and needs no env file.
+        if path.name.startswith(".env"):
+            continue
         files.append(rel)
     return files
 
@@ -48,6 +63,7 @@ def build(root: Path, target: Path) -> tuple[Path, list[Path]]:
         for rel in files:
             info = zipfile.ZipInfo(filename=f"{root.name}/{rel.as_posix()}", date_time=STAMP)
             info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3  # Unix, on every host: same tree, same bytes
             info.external_attr = 0o644 << 16
             archive.writestr(info, (root / rel).read_bytes())
     return target, files

@@ -20,6 +20,11 @@ _DATE_FORMATS = (
     "%Y-%m-%d %H:%M:%S",
     "%Y.%m.%d %H:%M:%S",
     "%Y/%m/%d %H:%M:%S",
+    "%d/%m/%Y %H:%M",
+    "%d/%m/%Y %H:%M:%S",
+    "%Y.%m.%d %H:%M:%S%z",
+    "%d/%m/%Y %H:%M%z",
+    "%d/%m/%Y %H:%M:%S%z",
     "%Y-%m-%d",
     "%Y.%m.%d",
 )
@@ -138,7 +143,12 @@ def cache_json(cache_dir: Path | str, key: str, producer: Callable[[], Any]) -> 
         except (OSError, ValueError):
             LOG.warning("cache corrupted, refetching: %s", path)
     payload = producer()
-    write_json(path, payload)
+    if payload:
+        write_json(path, payload)
+    else:
+        # An empty result is usually an outage, not a fact about the day.
+        # Caching it would zero the lane until the key rolls over.
+        LOG.info("cache: empty payload not stored for %s", key)
     return payload
 
 

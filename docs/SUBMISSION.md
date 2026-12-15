@@ -10,7 +10,7 @@ Executed here, stdlib-only Python, free public endpoints only:
 python run.py doctor          # sources, cost plan ($0.00), readiness — exit 0
 python run.py run --days 10   # live pull + full report — exit 0
 python run.py demo            # deterministic synthetic run — exit 0
-python run.py selftest        # 56 tests — OK
+python run.py selftest        # 61 tests — OK
 python tools/secret_scan.py   # no secrets — exit 0
 python tools/package.py       # release zip, refuses on a secret finding
 ```
@@ -21,7 +21,7 @@ Window 2026-12-07 → 2026-12-15 UTC for bars, posts and news. 10 assets, 60-min
 
 | Count | Value |
 |---|---|
-| Social posts | 459 (Naver 450 · Telegram 9 · LIHKG 0 asset mentions) |
+| Social posts | 459 fetched (Naver 450 · Telegram 9 · LIHKG 0 asset mentions); 152 inside bar windows |
 | News items | 74 |
 | Price bars | 460 |
 | Bar predictions | 395 out-of-sample |
@@ -30,9 +30,16 @@ Window 2026-12-07 → 2026-12-15 UTC for bars, posts and news. 10 assets, 60-min
 
 Next-bar direction: ridge 45.1% vs 50.6% majority, 95% CI 40.3–50.4%,
 Spearman IC −0.123; logistic 49.6%. Next-day direction: ridge 50.0% vs 10.0%
-majority on n=10 (HKEX 60.0%, KRX 40.0%); ten rows is not an edge. The models
-did not beat the majority baseline on the bar task; the report states it on the
-page.
+train-side majority on n=10 (HKEX 60.0%, KRX 40.0%). All ten rows are one test
+date (2026-12-15) and 9 of 10 assets fell, so a constant short would score 90%;
+ten rows on one date is not an edge. The models did not beat the majority
+baseline on the bar task; the report states both caveats on the page.
+
+**Coverage.** Sentiment features are bucketed per 60-minute bar; posts outside
+a bar window are stored and counted but never reach the model. In this window
+152 of 459 fetched posts were in-window. Per ticker: 0700 0, 9988 1, 3690 0,
+1810 0, 1299 0, 005930 1, 000660 5, 035420 0, 035720 57, 373220 88. The split
+is in `manifest.json` under `post_coverage` and in the report.
 
 **Ablation**, identical splits: price columns only 40.3% (IC −0.215, 4 cols),
 sentiment columns only 44.1% (IC −0.043, 15 cols), both 45.1% (IC −0.123,
@@ -41,15 +48,16 @@ of price; that gap was partly lookahead in the training filter, which selected
 rows by feature time instead of label time. The filter now uses the label
 timestamp (and the label date for the daily model, across both exchange
 calendars). The edge did not survive the fix. Arms are unpaired and each 95%
-interval is about ±4.9pp.
+interval is about ±4.8–4.9pp.
 
 A live sample is committed at `docs/sample_report.html`.
 
 LIHKG is the weak lane and it is visible as such: the site's keyword index
 answers with 2017–2018 mega-threads, the category feed is rate-limited from
-this host, and the 6 finance threads that survived the gate were about US
-names. HKEX asset mentions therefore came from Telegram alone in this window.
-The per-source breakdown in `report.html` and `manifest.json` shows the zero.
+this host, and the 6 finance threads that survived the gate from 60 candidates
+did not map to a HKEX asset alias. HKEX asset mentions therefore came from
+Telegram alone in this window. The per-source breakdown in `report.html` and
+`manifest.json` shows the zero.
 
 ### Demo run (DEMO badge, synthetic, deterministic)
 
@@ -76,8 +84,9 @@ validation, not a market edge.
   lane is a public endpoint and the pipeline runs with an empty environment.
   The env names `APIFY_TOKEN` and `EXA_API_KEY` are declared in `.env.example`
   for compatibility and are unused by the code. No token value is stored in
-  the repository or in the package; the secret scan and the packager both
-  refuse to ship `.env*`.
+  the repository or in the package; the secret scan reads `.env*` files and
+  the packager excludes every `.env*` path, including the blank template,
+  from the release zip.
 - **Sustained uptime.** Both remaining social lanes are public endpoints with
   no SLA. They are paced and time-budgeted, and they degrade to zero for a
   source rather than failing the run.
@@ -89,7 +98,7 @@ validation, not a market edge.
 ```bash
 git clone https://github.com/sam5260/cwt-hengseng-sentiment && cd cwt-hengseng-sentiment
 python run.py demo        # no keys, deterministic, writes out/report.html
-python run.py selftest    # 56 tests
+python run.py selftest    # 61 tests
 python run.py run --days 10   # live, still no keys
 ```
 
@@ -111,8 +120,10 @@ cover the estimate, so a future paid actor cannot slip past it.
 
 Published and public: https://github.com/sam5260/cwt-hengseng-sentiment (branch `main`).
 
-`out/`, `out-live/`, `.env*` and `*.zip` were never tracked; the only generated
-artifact in history is `docs/sample_report.html`, labelled LIVE in its badge.
+`out/`, `out-live/`, `.env`/`.env.*` secrets and `*.zip` were never tracked;
+`.env.example` is tracked by design and contains blank values only. The only
+generated artifact in history is `docs/sample_report.html`, labelled LIVE in
+its badge.
 
 Re-check before any future push:
 

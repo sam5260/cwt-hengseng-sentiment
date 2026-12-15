@@ -40,17 +40,24 @@ Last verified live run on 2026-12-15:
 
 | Count | Value |
 |---|---|
-| Social posts | 459 (naver 450 · telegram 9 · lihkg 0 asset mentions) |
+| Social posts | 459 fetched (naver 450 · telegram 9 · lihkg 0 asset mentions); 152 in bar windows |
 | News / bars / feature rows | 74 / 460 / 460 |
 | Bar / daily predictions | 395 / 10 |
 | Cost | $0.00 |
 
 Ridge next-bar accuracy 45.1% vs 50.6% majority (95% CI 40.3–50.4%, IC −0.123);
-logistic 49.6%; next-day ridge 50.0% vs 10.0% majority on n=10. Ablation on the
-same splits: price only 40.3%, sentiment only 44.1%, both 45.1%. No arm beats
-the majority. An earlier build showed sentiment ahead; that gap was partly
-lookahead in the training filter (feature time instead of label time), now
-fixed. Arms are unpaired and each 95% interval is about ±4.9pp.
+logistic 49.6%. Next-day ridge 50.0% vs 10.0% train-side majority on n=10: all
+ten rows are one test date (2026-12-15) and 9/10 assets fell, so a constant
+short would score 90% — not an edge. Ablation on the same splits: price only
+40.3%, sentiment only 44.1%, both 45.1%. No arm beats the majority. An earlier
+build showed sentiment ahead; that gap was partly lookahead in the training
+filter (feature time instead of label time), now fixed. Arms are unpaired and
+each 95% interval is about ±4.8–4.9pp.
+
+Sentiment features are bucketed per 60-minute bar; only 152 of the 459 fetched
+posts landed inside a bar window. Per-ticker in-window counts (0700 0, 9988 1,
+3690 0, 1810 0, 1299 0, 005930 1, 000660 5, 035420 0, 035720 57, 373220 88) are
+recorded in `manifest.json` under `post_coverage` and in the report.
 
 `APIFY_MAX_COST_USD` still exists: the guard prices every planned event first and
 refuses when the cap cannot cover it. Public endpoints price at $0.00, so it
@@ -60,8 +67,9 @@ makes no network calls.
 
 The live report carries a `LIVE` badge, run date, window, and per-source counts.
 LIHKG is the weak lane: its search index is stale and its category feed
-rate-limits this host, so 6 finance threads arrived and none mentioned the five
-HKEX names. The zero is in the report and in `manifest.json`.
+rate-limits this host, so 6 finance threads were kept from 60 candidates and
+none mapped to a HKEX asset alias. The zero is in the report and in
+`manifest.json`.
 
 ## 3. Outputs (`out/`)
 

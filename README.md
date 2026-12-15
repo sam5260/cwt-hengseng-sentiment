@@ -151,7 +151,7 @@ than one blended number.
 | Metric | Value |
 |---|---|
 | Window | Bars 2026-12-07 → 2026-12-15 · posts 2026-12-07 → 2026-12-15 · news 2026-12-07 → 2026-12-15 UTC |
-| Social posts | 459 (naver 450 · telegram 9 · lihkg 0 asset mentions) |
+| Social posts | 459 fetched (naver 450 · telegram 9 · lihkg 0 asset mentions); 152 fall inside a bar window |
 | News / bars / feature rows | 74 / 460 / 460 |
 | Walk-forward splits | 79 |
 | Out-of-sample bar predictions | 395 |
@@ -159,8 +159,21 @@ than one blended number.
 | Ridge direction accuracy (n+1 bar) | 45.1% vs 50.6% majority; 95% CI 40.3–50.4% |
 | Logistic direction accuracy | 49.6%; 95% CI 44.6–54.4% |
 | Ridge MAE / Spearman IC | 0.00812 / −0.123 |
-| Next-day ridge accuracy | 50.0% vs 10.0% majority (HKEX 60.0%, KRX 40.0%; n=10) |
+| Next-day ridge accuracy | 50.0% vs 10.0% train-side majority (HKEX 60.0%, KRX 40.0%; n=10) |
 | Cost | $0.00 |
+
+**Coverage.** Sentiment features are bucketed per 60-minute bar, so a fetched
+post counts only if it lands inside a bar window. In this live window 152 of
+459 posts did; the rest arrived after the last bar. In-window counts per ticker:
+0700 0, 9988 1, 3690 0, 1810 0, 1299 0, 005930 1, 000660 5, 035420 0, 035720 57,
+373220 88. The top-level count and the per-ticker split are in
+`manifest.json` (`post_coverage`) and in the report's boundaries section.
+
+**Next-day caveat.** All 10 next-day rows are one test date (2026-12-15) across
+the ten assets, and 9 of 10 closed down. The train-side majority baseline was
+"up", hence 10.0%; a constant short would have scored 90.0%. Ridge at 50.0% and
+logistic at 60.0% are not evidence of skill on n=10. The report says this under
+the next-day table.
 
 **Ablation, same splits.** Price columns only 40.3% (IC −0.215, 4 cols);
 sentiment columns only 44.1% (IC −0.043, 15 cols); both 45.1% (IC −0.123,
@@ -169,15 +182,16 @@ reported sentiment ahead of price; that gap was partly lookahead. Training
 rows were filtered on feature time, so an overnight bar's label could close
 after the test bar. Filtering on the label timestamp (and, for the daily
 model, on the label date across the two exchange calendars) removed the
-advantage. Per-arm interval is ±4.9pp and the arms are unpaired.
+advantage. Per-arm interval is ±4.8–4.9pp and the arms are unpaired.
 
 Nothing was re-tuned after seeing these numbers.
 
 **LIHKG is the weak lane.** Its keyword index still answers with 2017–2018
-mega-threads; its category feed is live but rate-limits this host after a few
-calls. In this window the lane fetched 6 finance threads and all of them were
-about US names, so HKEX asset mentions came from Telegram alone. The zero is in
-`manifest.json`, in the report's per-source bars, and in this table.
+mega-threads; its category feed is live but rate-limits this host. In this
+window the lane kept 6 finance threads from 60 candidates and none of them
+mapped to a HKEX asset alias, so HKEX asset mentions came from Telegram alone.
+The zero is in `manifest.json`, in the report's per-source bars, and in this
+table.
 
 ## Demo results (synthetic — not a market claim)
 
@@ -227,7 +241,7 @@ feature columns, next-day target alignment and walk-forward training cutoff,
 support/resistance math, budget guard refusal, plan shape, LIVE vs DEMO badge,
 end-to-end demo determinism, CLI smoke.
 
-56 tests at the last run.
+61 tests at the last run.
 
 ---
 

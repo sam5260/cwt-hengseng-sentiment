@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-15. Author: Samar Rai · samarrai2612@gmail.com
 
-Line count: ~4.4k. Tests: 56, all green. Live run: done, $0.00.
+Line count: ~5.8k Python. Tests: 61, all green. Live run: done, $0.00.
 
 ## Done
 
@@ -25,8 +25,8 @@ Line count: ~4.4k. Tests: 56, all green. Live run: done, $0.00.
 - [x] Watermark system removed; plain footer and `<meta name="author">` only
 - [x] `doctor` with source list, cost plan, readiness; console-encoding hardened
       so a cp1252 terminal cannot kill a successful run
-- [x] 56 tests green, including no-lookahead, adapters, budget, daily, S/R, badges,
-      and a cp1252 subprocess regression
+- [x] 61 tests green, including no-lookahead, adapters, budget, daily, S/R, badges,
+      post coverage, Naver mixed timestamps, and a cp1252 subprocess regression
 - [x] Secret scan; `.gitignore` covers `.env*`, `out/`, `out-live/`, `*.zip`
 - [x] `docs/REQUIREMENTS_CHECKLIST.md`, `docs/SUBMISSION.md`, `SUBMISSION_EMAIL.txt`
 - [x] Deterministic release packaging (`tools/package.py`)
@@ -43,6 +43,12 @@ Line count: ~4.4k. Tests: 56, all green. Live run: done, $0.00.
       rewritten around the lower, honest results
 - [x] `--days` drives the Yahoo range; mentions total is the sum of per-source
       counts; release package and secret scan skip `out-live/`
+- [x] Audit follow-ups: `post_coverage` in manifest/report (152/459 live posts in
+      bar windows, per-ticker split); daily n=10 disclosed as one test date with
+      9/10 down; Naver dd/mm/yyyy timestamps parsed and unparseable pages walked;
+      prices and util hardened against `N/A`/bad epochs; empty payloads not
+      cached; secret scan reads chunked HTML and `.env*`, package excludes `.env*`
+      and key suffixes; deterministic zip (`create_system = 3`)
 
 ## Open
 
@@ -59,10 +65,13 @@ Line count: ~4.4k. Tests: 56, all green. Live run: done, $0.00.
 
 ## Known weaknesses
 
-- Ten days is a demonstration window; the next-day model is below its
-  always-long baseline and is reported that way.
-- LIHKG contributes no asset mentions in the recorded live window (HK retail
-  forums were on US names). HKEX social read is Telegram alone there.
+- Ten days is a demonstration window; the next-day table is ten rows on one test
+  date (9/10 assets fell), so its majority baseline is train-side and not an
+  edge. Reported as such.
+- Only 152 of 459 fetched live posts landed inside a bar window; five of ten
+  tickers had 0–1 usable posts. The manifest and report carry the split.
+- LIHKG contributes no asset mentions in the recorded live window: 6 kept
+  threads mapped to no HKEX alias. HKEX social read is Telegram alone there.
 - Public endpoints have no SLA; a lane can return zero on any given day.
 - No fees, slippage, borrow or liquidity beyond the 10 bp position band.
 - Lexicon misses sarcasm, slang and code-switching; LLM scorer is optional.

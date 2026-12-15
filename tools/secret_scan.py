@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+MAX_SCAN_BYTES = 2_000_000
 
 SKIP_DIRS = {
     ".git",
@@ -43,6 +44,12 @@ TEXT_SUFFIXES = {
     ".cfg",
     ".ini",
     ".example",
+    ".html",
+    ".htm",
+    ".css",
+    ".js",
+    ".xml",
+    ".svg",
     "",
 }
 PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -68,12 +75,9 @@ def _text_files(root: Path) -> list[Path]:
         rel = path.relative_to(root)
         if any(part in SKIP_DIRS for part in rel.parts):
             continue
-        if path.suffix not in TEXT_SUFFIXES:
-            continue
-        try:
-            if path.stat().st_size > 2_000_000:
-                continue
-        except OSError:
+        # `.env.local` has suffix `.local`; a name check is the only way the
+        # file most likely to hold a real credential gets scanned at all.
+        if path.suffix not in TEXT_SUFFIXES and not path.name.startswith(".env"):
             continue
         files.append(rel)
     return files
@@ -108,25 +112,35 @@ def _high_entropy(line: str) -> str | None:
 def scan_text(name: str, text: str) -> list[str]:
     findings: list[str] = []
     for line_no, line in enumerate(text.splitlines(), 1):
-        if len(line) > 4000:
-            continue
-        for label, pattern in PATTERNS:
-            if pattern.search(line):
-                findings.append(f"{name}:{line_no}: {label}")
-        match = ASSIGNMENT.search(line)
-        if match and match.group(1).strip() not in SAFE_ASSIGNED:
-            findings.append(f"{name}:{line_no}: literal credential assignment")
-        token = _high_entropy(line)
-        if token:
-            findings.append(f"{name}:{line_no}: high-entropy string ({len(token)} chars)")
+        # Minified HTML/CSS arrives as one huge line. Dropping it would blind
+        # the scanner to exactly the files it was widened to cover.
+        if len(line) <= 4000:
+            chunks = [line]
+        else:
+            chunks = [line[start:start + 4000] for start in range(0, len(line), 3800)]
+        for chunk in chunks:
+            for label, pattern in PATTERNS:
+                if pattern.search(chunk):
+                    findings.append(f"{name}:{line_no}: {label}")
+            match = ASSIGNMENT.search(chunk)
+            if match and match.group(1).strip() not in SAFE_ASSIGNED:
+                findings.append(f"{name}:{line_no}: literal credential assignment")
+            token = _high_entropy(chunk)
+            if token:
+                findings.append(f"{name}:{line_no}: high-entropy string ({len(token)} chars)")
     return findings
 
 
 def scan_tree(root: Path) -> list[str]:
     findings: list[str] = []
     for rel in _text_files(root):
+        path = root / rel
         try:
-            text = (root / rel).read_text(encoding="utf-8", errors="replace")
+            if path.stat().st_size > MAX_SCAN_BYTES:
+                # Fail closed: an unreadable-by-policy file is not a clean file.
+                findings.append(f"{rel}: unscanned file exceeds {MAX_SCAN_BYTES} bytes")
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
             findings.append(f"{rel}: unreadable ({exc})")
             continue

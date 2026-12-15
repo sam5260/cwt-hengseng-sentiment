@@ -475,6 +475,32 @@ def _naver_page(code: str, offset: Any, page: int, page_size: int) -> dict:
     )
 
 
+def _naver_fresh_rows(page_rows: list[dict], cutoff: datetime) -> tuple[list[dict], int]:
+    """Keep in-window rows with a parseable stamp.
+
+    Naver occasionally mixes formats (`14/12/2026 22:06` alongside ISO). One
+    odd row must be skipped, not allowed to abort the whole KRX lane. The
+    parseable count distinguishes "end of window" from "upstream changed
+    shape", so pagination does not stop on a page of malformed stamps.
+    """
+    fresh: list[dict] = []
+    parsed = 0
+    for row in page_rows:
+        try:
+            stamp = _as_kst(row.get("writtenAt"))
+        except (TypeError, ValueError, OverflowError, OSError):
+            continue
+        if stamp is None:
+            continue
+        parsed += 1
+        row = dict(row)
+        row["writtenAt"] = iso(stamp)
+        if stamp < cutoff:
+            continue
+        fresh.append(row)
+    return fresh, parsed
+
+
 def fetch_naver(
     config: Config,
     *,
@@ -504,18 +530,20 @@ def fetch_naver(
                 break
 
             page_rows, last_offset = parse_naver_page(payload or {}, asset.code, asset.name)
-            fresh = 0
-            for row in page_rows:
-                stamp = _as_kst(row.get("writtenAt"))
-                if stamp is None:
-                    continue
-                row["writtenAt"] = iso(stamp)
-                if stamp < cutoff:
-                    continue
-                rows.append(row)
-                fresh += 1
+            fresh_rows, parsed = _naver_fresh_rows(page_rows, cutoff)
+            rows.extend(fresh_rows)
+            fresh = len(fresh_rows)
             LOG.info("naver %-8s page %d -> %d fresh posts", asset.code, page, fresh)
-            if not page_rows or fresh == 0 or last_offset in (None, offset):
+            if not page_rows or last_offset in (None, offset):
+                break
+            if parsed == 0:
+                # A format change is not the end of the window. Walk one more
+                # page, bounded by max_pages, instead of returning zero silently.
+                LOG.warning("naver %s page %d: no parseable timestamps", asset.code, page)
+                offset = last_offset
+                time.sleep(0.6)
+                continue
+            if fresh == 0:
                 break
             offset = last_offset
             time.sleep(0.6)
@@ -740,7 +768,21 @@ def _fetch_rss(url: str) -> bytes:
         return response.read()
 
 
+def _fresh_news(rows: list[dict], cutoff: datetime) -> list[dict]:
+    """Drop headlines outside the window before deciding a source is usable."""
+    fresh: list[dict] = []
+    for row in rows:
+        try:
+            stamp = parse_dt(row.get("publishedDate") or row.get("published_at") or "")
+        except (TypeError, ValueError):
+            continue
+        if stamp >= cutoff:
+            fresh.append(row)
+    return fresh
+
+
 def _news_for_asset(asset: Asset, days: int) -> list[dict]:
+    cutoff = _cutoff(days)
     query = urllib.parse.urlencode(
         {"s": asset.symbol, "region": "US", "lang": "en-US"}
     )
@@ -755,7 +797,9 @@ def _news_for_asset(asset: Asset, days: int) -> list[dict]:
             LOG.info("news source failed for %s: %s", asset.symbol, exc)
             rows = []
         if rows:
-            return rows[:15]
+            fresh = _fresh_news(rows, cutoff)
+            if fresh:
+                return fresh[:15]
         time.sleep(0.6)
     return []
 

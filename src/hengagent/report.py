@@ -334,13 +334,15 @@ def _ablation_table(ablation: dict) -> str:
             continue
         ci = ridge.get("ci95_halfwidth")
         ci_text = f"±{ci * 100:.1f}" if ci is not None else "—"
+        logistic_acc = logistic.get("accuracy")
+        logistic_text = f"{logistic_acc * 100:.1f}%" if logistic_acc is not None else "—"
         rows.append(
             f"<tr><td>{label}</td><td class='num'>{block.get('features', 0)}</td>"
             f"<td class='num'>{ridge['accuracy'] * 100:.1f}%</td>"
             f"<td class='num'>{ci_text}</td>"
             f"<td class='num'>{ridge['ic']:+.3f}</td>"
             f"<td class='num'>{ridge['mae'] * 10000:+.1f} bp</td>"
-            f"<td class='num'>{logistic['accuracy'] * 100:.1f}%</td></tr>"
+            f"<td class='num'>{logistic_text}</td></tr>"
         )
     if not rows:
         return "<p class='muted'>Not available.</p>"
@@ -349,8 +351,9 @@ def _ablation_table(ablation: dict) -> str:
         "<th class='num'>Ridge acc.</th><th class='num'>95% CI (±pp)</th><th class='num'>Ridge IC</th>"
         "<th class='num'>Ridge MAE</th>"
         f"<th class='num'>Logistic acc.</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
-        "<p class='muted'>Intervals are per arm (normal approximation) and the arms are "
-        "unpaired, so an accuracy gap inside these bounds is not evidence of a difference.</p>"
+        "<p class='muted'>Intervals are per arm (normal approximation) and the arms share "
+        "splits; no paired test of the difference is reported, so an accuracy gap inside "
+        "these bounds is not evidence of a difference.</p>"
     )
 
 
@@ -387,11 +390,17 @@ def render_report(
     generated_at: datetime | None = None,
     window: str = "",
     ablation: dict | None = None,
+    coverage: dict | None = None,
 ) -> str:
     stamp = (generated_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
     is_live = mode == "live"
     counts = _source_counts(posts)
-    source_text = " · ".join(f"{name} {count}" for name, count in sorted(counts.items())) or "none"
+    source_text = " · ".join(
+        f"{name} {counts.get(name, 0)}" for name in ("lihkg", "naver", "telegram")
+    )
+    usable = (coverage or {}).get("posts_in_bar_windows")
+    if usable is not None:
+        source_text += f" · {usable} in bar windows"
 
     methods = metrics.get("methods", {})
     headline = methods.get("ridge") or methods.get("logistic") or {}
@@ -460,6 +469,18 @@ def render_report(
     hit = sum(1 for row in predictions if row["ridge_dir"] == row["y_dir"])
     hit_text = f"{hit / len(predictions) * 100:.1f}%" if predictions else "—"
 
+    coverage_li = ""
+    if coverage and coverage.get("in_window_by_asset") is not None:
+        by_asset = coverage["in_window_by_asset"]
+        parts = ", ".join(
+            f"{asset.symbol.split('.')[0]} {by_asset.get(asset.symbol, 0)}" for asset in config.assets
+        )
+        coverage_li = (
+            f"<li>Sentiment features use {coverage.get('posts_in_bar_windows', 0)} of "
+            f"{coverage.get('posts_total', len(posts))} fetched posts; only posts inside a 60-minute bar "
+            f"window are bucketed. In-window posts per ticker: {_esc(parts)}.</li>"
+        )
+
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -502,7 +523,8 @@ def render_report(
 <h2>Snapshot — latest bar per asset</h2>
 <p class="muted">Direction is the sign of the ridge next-bar return; position applies a transaction-cost
 band (≥10 bp and logistic probability ≥0.55 long / ≤0.45 short). S/R is the recent 12-bar swing high/low
-clipped by the classic pivot S1/R1.</p>
+clipped by the classic pivot S1/R1. The per-ticker mention count covers every post fetched in the window;
+the model's sentiment features use only posts that fall inside a 60-minute bar window.</p>
 {"".join(mention_sections)}
 <h3 style="margin-top:26px">Same tickers, sentiment first</h3>
 {"".join(sentiment_sections)}
@@ -530,14 +552,18 @@ clipped by the classic pivot S1/R1.</p>
 </div>
 
 <h2>Validation — next bar (60 minutes)</h2>
-<p class="muted">Chronological walk-forward: a prediction at bar t is made by a model trained only on bars
-with timestamps at least one bar earlier. No shuffle, no overlap.</p>
+<p class="muted">Chronological walk-forward: a prediction at bar t is made by a model trained only on rows
+whose label (the bar whose close defines the target) closed before that test timestamp, with a one-bar
+embargo. No shuffle, no overlap.</p>
 {_metrics_table(metrics, title="next bar")}
 
 <h2>Validation — next trading day</h2>
 <p class="muted">Features from the last bar of each local trading date; target is the close-to-close return
 to the next trading date. Training only uses dates strictly before the test date. This covers the
 "n+1 = next session" reading of the brief.</p>
+<p class="muted">Ten rows can be a single test date across ten assets; a constant direction then dominates
+the realised outcomes. The majority baseline is learned on the training window, not an oracle for the test
+date. Read the next-day table with that in mind.</p>
 {_metrics_table(daily, title="next day")}
 <h3>By exchange</h3>
 {_daily_exchange_table(daily.get("per_exchange", []))}
@@ -545,7 +571,9 @@ to the next trading date. Training only uses dates strictly before the test date
 <h2>Does sentiment add anything?</h2>
 <p class="muted">Identical walk-forward splits, embargo and targets — the only variable is the feature set.
 Price-only is the bar series alone; sentiment-only is every text-derived column; both is what the headline
-result uses. If sentiment-only cannot beat price-only here, the social layer is not earning its place.</p>
+result uses. Compare sentiment-only with price-only in the table; that gap is the only evidence the text
+layer earns its place. A higher accuracy is not sufficient on its own — check the intervals and the
+majority baseline.</p>
 {_ablation_table(ablation or {})}
 
 <h2>What the model uses</h2>
@@ -555,7 +583,9 @@ result uses. If sentiment-only cannot beat price-only here, the social layer is 
 <b>Boundaries of this result.</b>
 <ul>
   <li>Ten calendar days is a demonstration window; confidence intervals are wide by construction.</li>
+  <li>The next-day table has ten rows; that may be a single date, and its majority baseline is train-side.</li>
   <li>Social sentiment is noisy and non-representative; engagement counts are snapshots.</li>
+  {coverage_li}
   <li>Directional accuracy above the majority baseline is necessary, not sufficient: no fees, slippage or
   borrow costs are modelled beyond the 10 bp position band.</li>
   <li>Signals are research output, not investment advice.</li>

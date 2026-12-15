@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -31,6 +32,15 @@ def _at(series: Sequence[Any] | None, index: int, default: Any = None) -> Any:
     return default if value is None else value
 
 
+def _num(value: Any, default: float) -> float:
+    """Coerce a quote field, falling back instead of raising on 'N/A'."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return default
+    return number if math.isfinite(number) else default
+
+
 def _parse(symbol: str, payload: dict) -> list[Bar]:
     chart = (payload or {}).get("chart") or {}
     results = chart.get("result") or []
@@ -43,18 +53,22 @@ def _parse(symbol: str, payload: dict) -> list[Bar]:
     closes = quotes.get("close") or []
     bars: list[Bar] = []
     for index, stamp in enumerate(timestamps):
-        close = _at(closes, index)
-        if close is None:
+        close = _num(_at(closes, index), 0.0)
+        if close <= 0.0:
+            continue
+        try:
+            ts = datetime.fromtimestamp(int(stamp), tz=timezone.utc)
+        except (TypeError, ValueError, OSError, OverflowError):
             continue
         bars.append(
             Bar(
                 symbol=symbol,
-                ts=datetime.fromtimestamp(int(stamp), tz=timezone.utc),
-                open=float(_at(quotes.get("open"), index, close)),
-                high=float(_at(quotes.get("high"), index, close)),
-                low=float(_at(quotes.get("low"), index, close)),
-                close=float(close),
-                volume=float(_at(quotes.get("volume"), index, 0.0)),
+                ts=ts,
+                open=_num(_at(quotes.get("open"), index), close),
+                high=_num(_at(quotes.get("high"), index), close),
+                low=_num(_at(quotes.get("low"), index), close),
+                close=close,
+                volume=_num(_at(quotes.get("volume"), index), 0.0),
             )
         )
     bars.sort(key=lambda bar: bar.ts)
@@ -115,7 +129,7 @@ def fetch_all(config, *, cache_dir: Path | None = None, days: int | None = None)
     for asset in config.assets:
         try:
             chunk = fetch_bars(asset, interval=interval, range_=range_, cache_dir=cache_dir)
-        except (RuntimeError, OSError) as exc:
+        except (RuntimeError, OSError, ValueError, TypeError, KeyError, IndexError) as exc:
             # One dead symbol contributes zero bars; the pipeline still refuses
             # to train if every symbol is dead, so the run fails closed, not open.
             LOG.warning("price lane dead for %s: %s -- contributing 0 bars", asset.symbol, exc)

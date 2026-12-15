@@ -26,9 +26,9 @@ Last updated: 2026-12-15.
 | 17 | Budget guard / cost cap | DONE | `APIFY_MAX_COST_USD` read from env (default 3.00); guard prices each event and raises when the plan clears the cap; negative cap raises; live estimate $0.00; refusal tests |
 | 18 | LIVE vs DEMO labeling | DONE | Report badge + banner; `manifest.data_label`; badge test both modes |
 | 19 | Remove watermark system | DONE | `watermark.py`, checker, verify command, sidecar and guard removed; plain footer + `<meta name="author">` |
-| 20 | Keep tests green, add new tests | DONE | 56 tests pass (`python run.py selftest`); free-source, alias, finance-gate, budget refusal, price isolation, window cutoffs, label-leak guards, daily MAE, S/R, badge, packaging covered |
-| 21 | Repo hygiene / secret scan | DONE | `.gitignore` covers `.env*`, `out/`, `out-live/`, `*.zip`; `tools/secret_scan.py` exits 0; package refuses on a finding |
+| 20 | Keep tests green, add new tests | DONE | 61 tests pass (`python run.py selftest`); free-source, alias, finance-gate, budget refusal, price isolation, Naver mixed timestamps, window cutoffs, post coverage, label-leak guards, daily MAE, S/R, badge, packaging and secret-scan edges covered |
+| 21 | Repo hygiene / secret scan | DONE | `.gitignore` covers `.env*` secrets (blank `.env.example` tracked by design), `out/`, `out-live/`, `*.zip`; `tools/secret_scan.py` exits 0 and scans chunked HTML/`.env*`; package excludes `.env*`, key suffixes and fails on a finding |
 | 22 | Submission docs and email draft | DONE | `docs/SUBMISSION.md`, `SUBMISSION_EMAIL.txt`; no token values |
-| 23 | Live scrape + live metrics | DONE | `python run.py run --days 10` exit 0 on 2026-12-15: 459 posts, 74 news, 460 bars, 395 bar predictions, 10 daily, $0.00; ablation price 40.3% / sentiment 44.1% / both 45.1%, all below the 50.6% majority |
+| 23 | Live scrape + live metrics | DONE | `python run.py run --days 10` exit 0 on 2026-12-15: 459 posts (152 inside bar windows), 74 news, 460 bars, 395 bar predictions, 10 daily, $0.00; ablation price 40.3% / sentiment 44.1% / both 45.1%, all below the 50.6% majority; next-day n=10 is one date with 9/10 assets down, stated as not an edge |
 | 24 | Push repo and send link | DONE | https://github.com/sam5260/cwt-hengseng-sentiment (public, `main`); sample report committed |
 | 25 | Tokens sent separately | N/A | Pipeline needs no credentials: every lane is public. If the brief requires a token, the env names are `APIFY_TOKEN` and `EXA_API_KEY`; both are unused and no value is stored |

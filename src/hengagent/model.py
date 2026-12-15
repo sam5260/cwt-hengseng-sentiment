@@ -229,10 +229,12 @@ def _summarize(
     low, high = bootstrap_ci(hit, seed=seed)
     summary = {
         "n": len(truth),
-        "accuracy": round(accuracy(truth, predicted), 4),
-        "balanced_accuracy": round(balanced_accuracy(truth, predicted), 4),
-        "ci_low": round(low, 4),
-        "ci_high": round(high, 4),
+        # Six decimals so the report's one-decimal display rounds the true rate,
+        # not an already-rounded 4-decimal value.
+        "accuracy": round(accuracy(truth, predicted), 6),
+        "balanced_accuracy": round(balanced_accuracy(truth, predicted), 6),
+        "ci_low": round(low, 6),
+        "ci_high": round(high, 6),
     }
     if truth_ret is not None and predicted_ret is not None:
         summary["mae"] = round(mae(truth_ret, predicted_ret), 6)

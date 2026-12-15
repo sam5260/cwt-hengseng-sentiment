@@ -132,6 +132,30 @@ def _post_counts(posts: list[Post]) -> dict[str, dict[str, int]]:
     return counts
 
 
+def _post_coverage(posts: list[Post], rows: list) -> dict[str, Any]:
+    """Separate fetched posts from posts that land inside a bar window.
+
+    Sentiment features are bucketed per 60-minute bar; a post outside every
+    bar window is stored and shown in raw counts but never reaches the model.
+    Reporting both numbers keeps the top card honest.
+    """
+    by_source = {"lihkg": 0, "naver": 0, "telegram": 0}
+    by_asset: dict[str, int] = {}
+    for row in rows:
+        by_asset[row.symbol] = by_asset.get(row.symbol, 0) + int(row.mentions)
+        for source in by_source:
+            by_source[source] += int(row.features.get(f"n_{source}", 0.0))
+    total = len(posts)
+    usable = sum(by_source.values())
+    return {
+        "posts_total": total,
+        "posts_in_bar_windows": usable,
+        "posts_outside_bar_windows": total - usable,
+        "in_window_by_source": by_source,
+        "in_window_by_asset": by_asset,
+    }
+
+
 def _latest_snapshot(
     config: Config,
     bars: list[Bar],
@@ -395,6 +419,12 @@ def run_pipeline(
     LOG.info("daily walk-forward: %d predictions over %d dates", daily_metrics["n"], len({row.day for row in daily_rows}))
 
     post_counts = _post_counts(posts)
+    coverage = _post_coverage(posts, rows)
+    LOG.info(
+        "post coverage: %d of %d fetched posts fall inside a bar window",
+        coverage["posts_in_bar_windows"],
+        coverage["posts_total"],
+    )
     fitted = fit_full(rows, feature_names=FEATURE_NAMES)
     latest = _latest_snapshot(config, bars, rows, fitted, daily_latest, post_counts)
 
@@ -410,6 +440,7 @@ def run_pipeline(
         generated_at=generated_at,
         window=_window(bars),
         ablation=ablation,
+        coverage=coverage,
     )
 
     report_path = write_report(target / "report.html", markup)
@@ -465,11 +496,13 @@ def run_pipeline(
             "splits": len(splits),
             "predictions": metrics.get("n", 0),
             "daily_predictions": daily_metrics.get("n", 0),
+            "posts_in_bar_windows": coverage["posts_in_bar_windows"],
         },
         "posts_by_source": {
             source: sum(1 for post in posts if post.source == source)
             for source in ("lihkg", "naver", "telegram")
         },
+        "post_coverage": coverage,
         "sources": {
             "social": ["lihkg:api_v2", "naver:front-api", "telegram:t.me/s"] if mode == "live" else ["synthetic"],
             "news": ["yahoo-rss", "google-news-rss"] if mode == "live" else ["synthetic"],

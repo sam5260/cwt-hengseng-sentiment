@@ -24,7 +24,7 @@ from hengagent.daily import build_daily_rows, evaluate_daily
 from hengagent.features import FEATURE_NAMES, SOCIAL_SOURCES, build_features, support_resistance
 from hengagent.ingest import free, prices, synthetic
 from hengagent.model import Ridge, spearman
-from hengagent.models import Bar, FeatureRow, Post
+from hengagent.models import Asset, Bar, FeatureRow, Post
 from hengagent.normalize import (
     AliasIndex,
     dedupe_news,
@@ -34,7 +34,7 @@ from hengagent.normalize import (
     normalize_naver,
     normalize_telegram,
 )
-from hengagent.pipeline import run_pipeline
+from hengagent.pipeline import _post_coverage, run_pipeline
 from hengagent.report import render_report
 from hengagent.sentiment import LexiconScorer, lexicon_score, score_news, score_posts
 from hengagent.util import parse_dt, read_json
@@ -418,6 +418,43 @@ class TestEndToEnd(unittest.TestCase):
         self.assertFalse(any("out" == part for path in files for part in path.parts))
         self.assertIn(Path("src/hengagent/pipeline.py"), files)
 
+    def test_release_package_skips_every_env_variant(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("release_package_env", ROOT / "tools" / "package.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "proj"
+            (root / "src").mkdir(parents=True)
+            (root / "src" / "keep.py").write_text("x = 1\n", encoding="utf-8")
+            for name in (".env", ".env.local", ".env.example", ".env.production"):
+                (root / name).write_text("APIFY_TOKEN=\n", encoding="utf-8")
+            files = module.collect(root)
+        names = {path.name for path in files}
+        self.assertIn("keep.py", names)
+        self.assertFalse([name for name in names if name.startswith(".env")], names)
+
+    def test_secret_scan_reads_env_files_and_html(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("secret_scan_cover", ROOT / "tools" / "secret_scan.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            token = "apify_api_" + "a" * 24
+            (root / ".env.local").write_text("APIFY_TOKEN=" + token + "\n", encoding="utf-8")
+            secret = "sk-" + "b" * 30
+            (root / "report.html").write_text(
+                '<a href="https://example.com">' + secret + "</a>\n", encoding="utf-8"
+            )
+            seen = {path.name for path in module._text_files(root)}
+            findings = module.scan_tree(root)
+        self.assertIn(".env.local", seen)
+        self.assertIn("report.html", seen)
+        self.assertTrue(findings)
+
 
 class TestPerSource(unittest.TestCase):
     @classmethod
@@ -440,6 +477,18 @@ class TestPerSource(unittest.TestCase):
             source: sum(row.features[f"n_{source}"] for row in self.rows) for source in SOCIAL_SOURCES
         }
         self.assertTrue(all(total > 0 for total in totals.values()), totals)
+
+    def test_post_coverage_reports_in_window_counts(self):
+        coverage = _post_coverage(self.posts, self.rows)
+        self.assertEqual(coverage["posts_total"], len(self.posts))
+        self.assertEqual(
+            coverage["posts_in_bar_windows"], sum(row.mentions for row in self.rows)
+        )
+        self.assertEqual(
+            coverage["posts_in_bar_windows"] + coverage["posts_outside_bar_windows"],
+            coverage["posts_total"],
+        )
+        self.assertGreater(coverage["posts_in_bar_windows"], 0)
 
     def test_telegram_normalisation_maps_engagement(self):
         index = AliasIndex(self.config.assets)
@@ -637,6 +686,57 @@ class TestFreeSources(unittest.TestCase):
             news = free.fetch_news(config, days=10)
         self.assertTrue(news)
         self.assertTrue(all(row["title"] == "fresh" for row in news), {row["title"] for row in news})
+
+    def test_news_falls_back_when_the_first_feed_is_only_stale(self):
+        from email.utils import format_datetime
+
+        now = datetime.now(UTC)
+        stamps = {
+            "stale": format_datetime(now - timedelta(days=40), usegmt=True),
+            "fresh": format_datetime(now - timedelta(hours=2), usegmt=True),
+        }
+
+        def rss(title: str) -> bytes:
+            return (
+                "<?xml version='1.0'?><rss version='2.0'><channel><item>"
+                f"<title>{title}</title><link>https://example.com/{title}</link>"
+                f"<description>{title}</description><pubDate>{stamps[title]}</pubDate>"
+                "</item></channel></rss>"
+            ).encode()
+
+        calls: list[str] = []
+
+        def fake_fetch(url: str) -> bytes:
+            google = "google" in url
+            calls.append("google" if google else "yahoo")
+            return rss("fresh" if google else "stale")
+
+        asset = Asset("0700.HK", "Tencent", "HKEX")
+        with mock.patch.object(free, "_fetch_rss", side_effect=fake_fetch), mock.patch.object(
+            free.time, "sleep", lambda *_: None
+        ):
+            rows = free._news_for_asset(asset, 10)
+        self.assertEqual(calls, ["yahoo", "google"])
+        self.assertEqual([row["title"] for row in rows], ["fresh"])
+
+    def test_naver_skips_a_malformed_timestamp_without_aborting(self):
+        now = datetime.now(UTC)
+        cutoff = now - timedelta(days=10)
+        rows = [
+            {"writtenAt": "not-a-date", "title": "bad"},
+            {"writtenAt": (now - timedelta(hours=3)).strftime("%d/%m/%Y %H:%M"), "title": "slash"},
+            {"writtenAt": (now - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%S"), "title": "fresh"},
+            {"writtenAt": (now - timedelta(days=40)).strftime("%Y-%m-%dT%H:%M:%S"), "title": "stale"},
+        ]
+        kept, parsed = free._naver_fresh_rows(rows, cutoff)
+        self.assertEqual(parsed, 3)
+        titles = [row["title"] for row in kept]
+        self.assertIn("fresh", titles)
+        self.assertNotIn("stale", titles)
+        self.assertNotIn("bad", titles)
+        self.assertTrue(all(row["writtenAt"].endswith("Z") for row in kept))
+        fresh = [row for row in kept if row["title"] == "fresh"][0]
+        self.assertTrue(fresh["writtenAt"].endswith("Z"))
 
     def test_lihkg_drops_threads_bumped_outside_the_window(self):
         config = load_config()

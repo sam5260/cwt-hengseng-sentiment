@@ -36,16 +36,22 @@ Endpoints
 
 Honest results
 - LIVE RUN COMPLETED on 2026-12-15, 10-day window, all free endpoints:
-  459 posts (LIHKG 0 asset mentions, Naver 450, Telegram 9), 74 news items,
-  460 bars, 395 out-of-sample bar predictions, 10 next-day predictions.
-  Cost $0.00. The report carries a LIVE badge and the live counts, and a live
-  sample is committed at docs/sample_report.html.
+  459 posts (LIHKG 0 asset mentions, Naver 450, Telegram 9; 152 posts fall
+  inside a bar window), 74 news items, 460 bars, 395 out-of-sample bar
+  predictions, 10 next-day predictions. Cost $0.00. The report carries a LIVE
+  badge and the live counts, and a live sample is committed at
+  docs/sample_report.html.
 - Next-bar direction accuracy: ridge 45.1% versus 50.6% majority baseline,
   95% CI 40.3-50.4%; Spearman IC -0.123; logistic 49.6%. The bar model did not
   beat the baseline in this window.
-- Next-day direction accuracy: ridge 50.0% versus 10.0% majority on n=10
-  (HKEX 60.0%, KRX 40.0%). Ten rows is too few to read as an edge; the report
-  says so on the page.
+- Next-day direction accuracy: ridge 50.0% versus 10.0% train-side majority on
+  n=10 (HKEX 60.0%, KRX 40.0%). All ten rows are a single test date
+  (2026-12-15) and 9 of 10 assets fell, so a constant short scores 90%; ten
+  rows on one date is not an edge and the report says so on the page.
+- Coverage: sentiment features are bucketed per 60-minute bar, so only 152 of
+  the 459 fetched posts reach the model. Per ticker: 0700 0, 9988 1, 3690 0,
+  1810 0, 1299 0, 005930 1, 000660 5, 035420 0, 035720 57, 373220 88. The split
+  is in manifest.json (`post_coverage`) and in the report.
 - Ablation on identical splits: price columns only 40.3% (IC -0.215),
   sentiment columns only 44.1% (IC -0.043), both 45.1% (IC -0.123). No arm
   beats the majority baseline. An earlier build reported sentiment ahead of
@@ -53,12 +59,12 @@ Honest results
   feature time rather than label time. The filter now uses the label timestamp
   (and, for the daily model, the label date across both exchange calendars).
   The advantage did not survive the fix, and the flagged numbers are the fixed
-  ones. Per-arm interval is about +/-4.9pp and the arms are unpaired.
+  ones. Per-arm interval is about +/-4.8-4.9pp and the arms are unpaired.
 - LIHKG is the one weak lane. Its keyword index still answers with 2017-2018
   mega-threads, and its category feed is rate-limited from this host. The lane
-  fetched 6 finance threads, all of them about US names, so HKEX asset
-  mentions came from Telegram only in this window. That is visible in the
-  per-source breakdown, not hidden.
+  kept 6 finance threads from 60 candidates and none mapped to a HKEX asset
+  alias, so HKEX asset mentions came from Telegram only in this window. That
+  is visible in the per-source breakdown, not hidden.
 - Coverage caveat for HKEX: two social sources are wired per exchange (HKEX:
   LIHKG + Telegram, KRX: Naver + Telegram) and both lanes run. In this window
   LIHKG produced 0 asset mentions and four of the five HKEX names have no
