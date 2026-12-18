@@ -47,12 +47,17 @@ Last verified live run on 2026-12-15:
 
 Ridge next-bar accuracy 45.1% vs 50.6% majority (95% CI 40.3–50.4%, IC −0.123);
 logistic 49.6%. Next-day ridge 50.0% vs 10.0% train-side majority on n=10: all
-ten rows are one test date (2026-12-15) and 9/10 assets fell, so a constant
-short would score 90% — not an edge. Ablation on the same splits: price only
-40.3%, sentiment only 44.1%, both 45.1%. No arm beats the majority. An earlier
-build showed sentiment ahead; that gap was partly lookahead in the training
-filter (feature time instead of label time), now fixed. Arms are unpaired and
-each 95% interval is about ±4.8–4.9pp.
+ten rows test the 2026-12-14 close and are labelled by the 2026-12-15 close, so
+9/10 assets fell and a constant short would score 90% — not an edge. Ablation
+on the same splits: price only 40.3% ridge (IC −0.215; logistic 48.6%),
+sentiment only 44.1% (IC −0.043; logistic 52.2%), both 45.1% (IC −0.123;
+logistic 49.6%). All three ridge arms sit below the 50.6% majority; the best
+logistic arm (sentiment-only 52.2%) is +1.6pp over majority and inside its
+±4.9pp interval. Sentiment-only still leads price-only directionally, but the
+earlier build's larger gap was partly lookahead in the training filter (feature
+time instead of label time), now fixed; the gap narrowed and is not
+statistically distinguishable from zero. Arms are unpaired; per-arm interval
+is about ±4.8–4.9pp.
 
 Sentiment features are bucketed per 60-minute bar; only 152 of the 459 fetched
 posts landed inside a bar window. Per-ticker in-window counts (0700 0, 9988 1,

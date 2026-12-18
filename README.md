@@ -169,20 +169,25 @@ post counts only if it lands inside a bar window. In this live window 152 of
 373220 88. The top-level count and the per-ticker split are in
 `manifest.json` (`post_coverage`) and in the report's boundaries section.
 
-**Next-day caveat.** All 10 next-day rows are one test date (2026-12-15) across
-the ten assets, and 9 of 10 closed down. The train-side majority baseline was
+**Next-day caveat.** All 10 next-day rows test the 2026-12-14 close and are
+labelled by the 2026-12-15 close across the ten assets; 9 of 10 closed down.
+The train-side majority baseline was
 "up", hence 10.0%; a constant short would have scored 90.0%. Ridge at 50.0% and
 logistic at 60.0% are not evidence of skill on n=10. The report says this under
 the next-day table.
 
-**Ablation, same splits.** Price columns only 40.3% (IC −0.215, 4 cols);
-sentiment columns only 44.1% (IC −0.043, 15 cols); both 45.1% (IC −0.123,
-19 cols). No arm beats the 50.6% majority baseline. The previous build
-reported sentiment ahead of price; that gap was partly lookahead. Training
-rows were filtered on feature time, so an overnight bar's label could close
-after the test bar. Filtering on the label timestamp (and, for the daily
-model, on the label date across the two exchange calendars) removed the
-advantage. Per-arm interval is ±4.8–4.9pp and the arms are unpaired.
+**Ablation, same splits.** Price columns only 40.3% ridge (IC −0.215, 4 cols;
+logistic 48.6%); sentiment columns only 44.1% (IC −0.043, 15 cols; logistic
+52.2%); both 45.1% (IC −0.123, 19 cols; logistic 49.6%). All three ridge arms
+sit below the 50.6% majority baseline; the best logistic arm is sentiment-only
+at 52.2%, +1.6pp over majority and inside its ±4.9pp interval. Sentiment-only
+still leads price-only directionally (ridge +3.8pp, logistic +3.5pp), but the
+previous build's larger gap was partly lookahead: training rows were filtered
+on feature time, so an overnight bar's label could close after the test bar.
+Filtering on the label timestamp (and, for the daily model, on the label date
+across the two exchange calendars) narrowed the gap; it is not statistically
+distinguishable from zero, and arms are unpaired. Per-arm interval is
+±4.8–4.9pp.
 
 Nothing was re-tuned after seeing these numbers.
 

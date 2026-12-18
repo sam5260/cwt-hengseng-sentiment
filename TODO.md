@@ -44,8 +44,8 @@ Line count: ~5.8k Python. Tests: 61, all green. Live run: done, $0.00.
 - [x] `--days` drives the Yahoo range; mentions total is the sum of per-source
       counts; release package and secret scan skip `out-live/`
 - [x] Audit follow-ups: `post_coverage` in manifest/report (152/459 live posts in
-      bar windows, per-ticker split); daily n=10 disclosed as one test date with
-      9/10 down; Naver dd/mm/yyyy timestamps parsed and unparseable pages walked;
+      bar windows, per-ticker split); daily n=10 disclosed as one test date
+      (2026-12-14 close, labelled 2026-12-15) with 9/10 down; Naver dd/mm/yyyy timestamps parsed and unparseable pages walked;
       prices and util hardened against `N/A`/bad epochs; empty payloads not
       cached; secret scan reads chunked HTML and `.env*`, package excludes `.env*`
       and key suffixes; deterministic zip (`create_system = 3`)

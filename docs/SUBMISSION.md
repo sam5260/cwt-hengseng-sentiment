@@ -30,10 +30,11 @@ Window 2026-12-07 → 2026-12-15 UTC for bars, posts and news. 10 assets, 60-min
 
 Next-bar direction: ridge 45.1% vs 50.6% majority, 95% CI 40.3–50.4%,
 Spearman IC −0.123; logistic 49.6%. Next-day direction: ridge 50.0% vs 10.0%
-train-side majority on n=10 (HKEX 60.0%, KRX 40.0%). All ten rows are one test
-date (2026-12-15) and 9 of 10 assets fell, so a constant short would score 90%;
-ten rows on one date is not an edge. The models did not beat the majority
-baseline on the bar task; the report states both caveats on the page.
+train-side majority on n=10 (HKEX 60.0%, KRX 40.0%). All ten rows test the
+2026-12-14 close and are labelled by the 2026-12-15 close; 9 of 10 assets fell,
+so a constant short would score 90%; ten rows on one date is not an edge. The
+headline ridge (45.1%) and logistic (49.6%) models sit below the 50.6%
+majority baseline on the bar task; the report states both caveats on the page.
 
 **Coverage.** Sentiment features are bucketed per 60-minute bar; posts outside
 a bar window are stored and counted but never reach the model. In this window
@@ -41,14 +42,18 @@ a bar window are stored and counted but never reach the model. In this window
 1810 0, 1299 0, 005930 1, 000660 5, 035420 0, 035720 57, 373220 88. The split
 is in `manifest.json` under `post_coverage` and in the report.
 
-**Ablation**, identical splits: price columns only 40.3% (IC −0.215, 4 cols),
-sentiment columns only 44.1% (IC −0.043, 15 cols), both 45.1% (IC −0.123,
-19 cols). No arm beats the majority. An earlier build reported sentiment ahead
-of price; that gap was partly lookahead in the training filter, which selected
-rows by feature time instead of label time. The filter now uses the label
-timestamp (and the label date for the daily model, across both exchange
-calendars). The edge did not survive the fix. Arms are unpaired and each 95%
-interval is about ±4.8–4.9pp.
+**Ablation**, identical splits: price columns only 40.3% ridge (IC −0.215,
+4 cols; logistic 48.6%), sentiment columns only 44.1% (IC −0.043, 15 cols;
+logistic 52.2%), both 45.1% (IC −0.123, 19 cols; logistic 49.6%). All three
+ridge arms sit below the 50.6% majority; the best logistic arm is sentiment-only
+at 52.2%, +1.6pp over majority and inside its ±4.9pp interval. Sentiment-only
+still leads price-only directionally (ridge +3.8pp, logistic +3.5pp), but the
+earlier build's larger gap was partly lookahead: the training filter selected
+rows by feature time, and an overnight label could land after the test bar. The
+filter now uses the label timestamp (and the label date for the daily model,
+across both exchange calendars). The gap narrowed; it is not statistically
+distinguishable from zero, and arms are unpaired. Each 95% interval is about
+±4.8–4.9pp.
 
 A live sample is committed at `docs/sample_report.html`.
 
